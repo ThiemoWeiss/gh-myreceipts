@@ -1,0 +1,51 @@
+# Projektvorgaben
+
+- Der Anzeigename des Projekts ist „GH MyReceipts“.
+- Der technische Name für Repository und Projektordner ist `gh-myreceipts`.
+- Das Projekt wird mit GitHub verwaltet.
+- Das Repository soll unter dem GitHub-Konto `ThiemoWeiss` liegen.
+- Das Repository soll öffentlich sein. Echte Antragsdaten, IBANs, Unterschriften und Zugangsdaten dürfen nicht veröffentlicht werden.
+- Das Projekt wird als installierbare Web-App (PWA) umgesetzt.
+- Verwende React, TypeScript und Vite als technischen Unterbau.
+- Verwende Vitest und React Testing Library für Tests.
+- Offline-Nutzung nach der ersten Einrichtung ist erwünscht, aber für die erste Version nicht verpflichtend.
+- Das Projekt soll auf Android und Apple lauffähig sein.
+- Strebe die Unterstützung von iPhone und iPad an und kennzeichne sie bis zu Gerätetests als ungetestet.
+- Das Projekt soll qualitätsgesichert sein.
+- Arbeite nicht auf Grundlage von Vermutungen, es sei denn, der Nutzer gibt diese ausdrücklich frei.
+- Wenn ein Thema oder eine Anweisung unklar ist, frage nach, bevor du fortfährst.
+- Entwickle jedes Feature in einem Feature-Branch und bringe es über einen Pull Request nach `main`. Alle Änderungen an `main` erfordern einen Pull Request und erfolgreiche CI-Prüfungen.
+- Prüfe Änderungen vor dem Merge sorgfältig; die Freigabe durch eine zweite Person ist nicht verpflichtend.
+- Anträge, IBAN und Unterschrift dürfen das Gerät nicht verlassen. Ausgenommen ist das vom Benutzer ausdrücklich gestartete Drucken.
+- Speichere eine ausgewählte Unterschrift als lokale Kopie in der App.
+- Ist das Einbinden der Unterschrift aktiviert, aber die lokale Kopie fehlt oder kann nicht gelesen werden, warne vor dem Einreichen und erlaube das Einreichen ohne Unterschrift.
+- Sieh einen lokalen Export und Import zur Sicherung von Einstellungen und Anträgen vor. Lasse den Benutzer beim Export entscheiden, ob die Unterschrift enthalten sein soll, und weise auf mögliche Gefahren hin.
+- Erlaube mehrere offene Anträge, das Hinzufügen, Ändern und Löschen von Belegen sowie das Zurückziehen und Korrigieren eingereichter Anträge.
+- Verarbeite in der ersten Version höchstens zehn Belege pro Antrag. Belege erscheinen im Formular textuell.
+- Markiere einen Antrag beim Auslösen von „Einreichen“ nach erfolgreicher Prüfung der Pflichtangaben als eingereicht. Ein Versand ist vorerst nicht vorgesehen.
+- Für jeden Antrag sind Name und Vorname, genau eine Abrechnungsstelle und mindestens ein Beleg verpflichtend. Bei Erstattung ist zusätzlich die IBAN verpflichtend.
+- Die Abrechnungsstellen im bereitgestellten Formular sind GH AA, GH DON, GH FLB, GH GD, GH NÖ, GH SHA, GH WÜ und GH Zentrale.
+- Öffne nach dem Einreichen unmittelbar den Druckdialog; der Benutzer startet den Druck dort ausdrücklich.
+- Wenn die PDF-Erzeugung fehlschlägt, lasse den Benutzer über den Antragsstatus entscheiden. Nach dem Druckdialog wird nicht nachgefragt; der Benutzer kann den Status über eine separate Aktion ändern.
+- Jeder erfasste Beleg benötigt vor dem Einreichen eine Belegnummer, ein Datum, eine Beschreibung und einen Betrag.
+- Erlaube positive und negative Belegbeträge sowie null; Beträge werden mit zwei Nachkommastellen angegeben.
+- Frage beim erneuten Einreichen eines zurückgezogenen Antrags, ob das bisherige Datum der Antragsteller-Unterschrift aktualisiert werden soll.
+- Lasse den Benutzer bei Konfigurationsänderungen einzelne offene Anträge zur Übernahme auswählen. Eingereichte Anträge werden nicht verändert.
+- Biete in der Konfiguration Vorgaben für Spendenverzicht, Name und Vorname, E-Mail, IBAN und Abrechnungsstelle an.
+- Biete Einstellungen für automatische Belegnummerierung, automatisches Datum beim Einreichen und das Einbinden einer JPG-Unterschrift an. Die automatische Belegnummerierung beginnt für jeden Antrag neu. Manuell geänderte Belegnummern können ab 1 neu nummeriert werden.
+- Berechne den Gesamtbetrag automatisch. Verwende zunächst eine Währung mit konfigurierbarem Währungszeichen; Vorgabe ist `€`.
+- Biete die Datumsformate `YYYY-mm-dd` und `dd.mm.YYYY` für Eingabe und Anzeige an; Vorgabe ist `dd.mm.YYYY`. Zeige die Auswahl anhand des aktuellen Datums.
+- Erzeuge ein PDF, das dem bereitgestellten Formular „Gospelhouse-Antrag-Kostenerstattung.pdf“ sehr ähnlich sieht. Das obere Feld „Belegnummer“ ist laut Vorlage nicht zu beschriften; das Formular weist auf lose beizulegende Belege hin. Felder ab „Zahlungsfreigabe“ bleiben zunächst unausgefüllt.
+- Die Bereitstellung erfolgt über HTTPS. Änderungen am veröffentlichten App-Code werden sorgfältig geprüft.
+- Stelle die PWA über GitHub Pages bereit.
+- Die Sprache der Benutzeroberfläche ist in der Konfiguration zwischen Deutsch (Deutschland) und Englisch (USA) umschaltbar.
+- Entwickle testgetrieben: Schreibe zuerst Tests und implementiere anschließend Features und Änderungen. Verlinke die erfolgreichen Tests im Pull Request.
+- Führe für jeden Pull Request automatisierte Tests und den Build aus. Prüfe bei Änderungen am PDF oder Druckablauf zusätzlich einen manuellen Ausdruck.
+- Für Android-Tests stehen laut Benutzer ein Samsung Galaxy S23 mit Android 17 und ein Galaxy A56 sowie Chrome und Firefox zur Verfügung.
+- Dokumentiere die Architektur schlank und an arc42 angelehnt sowie den agilen Projektplan separat, jeweils in Englisch (USA).
+- Plane als ersten fachlichen Meilenstein einen Erstattungsantrag mit einem Beleg und PDF-Ausgabe; ergänze den Spendenverzicht und weitere Funktionen anschließend schrittweise.
+- Im ersten fachlichen Meilenstein wird zunächst nur das PDF erzeugt; lokale Antragsspeicherung, Einreichungsstatus und Druckdialog folgen später.
+- Im ersten fachlichen Meilenstein ist die Benutzeroberfläche zunächst auf Deutsch; Englisch und die Sprachumschaltung folgen später.
+- Dokumentiere umgesetzte Features für Benutzer in allen Sprachen der Benutzeroberfläche.
+- Schreibe Codekommentare auf Englisch.
+- Sieh projektspezifische Skills für testgetriebene Entwicklung, Formular und PDF, Datenschutz und lokale Speicherung sowie Dokumentation und Übersetzung vor.
