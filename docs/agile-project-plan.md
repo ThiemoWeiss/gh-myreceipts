@@ -8,7 +8,7 @@ Help Gospelhouse users prepare an expense reimbursement request in the prescribe
 
 ## Working agreements
 
-- Develop each feature on a feature branch and merge it into `main` through a pull request.
+- Develop each feature on a feature branch. All changes to `main` require a pull request and successful CI checks.
 - Use test-driven development: write a failing test first, implement the change, then run the relevant tests.
 - Run automated tests and a build for every pull request. Link the successful test results in the pull request.
 - Review changes carefully; approval by a second person is not mandatory.

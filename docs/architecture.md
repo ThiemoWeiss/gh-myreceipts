@@ -19,7 +19,7 @@ The first milestone is narrower: one reimbursement request, one receipt, German 
 ## 2. Constraints
 
 - Repository: public `ThiemoWeiss/gh-myreceipts`; deployment: GitHub Pages over HTTPS.
-- Feature branches and pull requests into `main`; automated tests and build on every PR, with successful test results linked in the PR.
+- Feature branches for features; all changes to `main` require a pull request and successful CI checks. Run automated tests and a build on every PR, with successful test results linked in the PR.
 - No requirement for a second person's approval; published code changes still require careful review.
 - UI languages: German (Germany) and English (US), with English and language switching added after the first milestone.
 - Documentation: architecture and agile plan in US English; user documentation in each available UI language; code comments in English.

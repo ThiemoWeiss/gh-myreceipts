@@ -14,7 +14,7 @@
 - Das Projekt soll qualitätsgesichert sein.
 - Arbeite nicht auf Grundlage von Vermutungen, es sei denn, der Nutzer gibt diese ausdrücklich frei.
 - Wenn ein Thema oder eine Anweisung unklar ist, frage nach, bevor du fortfährst.
-- Entwickle jedes Feature in einem Feature-Branch und bringe es über einen Pull Request nach `main`.
+- Entwickle jedes Feature in einem Feature-Branch und bringe es über einen Pull Request nach `main`. Alle Änderungen an `main` erfordern einen Pull Request und erfolgreiche CI-Prüfungen.
 - Prüfe Änderungen vor dem Merge sorgfältig; die Freigabe durch eine zweite Person ist nicht verpflichtend.
 - Anträge, IBAN und Unterschrift dürfen das Gerät nicht verlassen. Ausgenommen ist das vom Benutzer ausdrücklich gestartete Drucken.
 - Speichere eine ausgewählte Unterschrift als lokale Kopie in der App.
