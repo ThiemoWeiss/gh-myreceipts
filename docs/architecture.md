@@ -1,0 +1,87 @@
+# GH MyReceipts — Architecture
+
+Status: draft. This is a lean architecture description inspired by arc42, not a complete arc42 document.
+
+## 1. Requirements and quality goals
+
+GH MyReceipts helps a user prepare a reimbursement request matching the supplied Gospelhouse paper form. The initial solution is an installable PWA; it does not electronically submit requests or serve as a tamper-resistant expense ledger.
+
+Key qualities:
+
+1. **Privacy:** request data, IBANs, and signatures stay on the device, except for explicitly initiated printing.
+2. **Correctness:** validate required fields, calculate totals, and produce a usable PDF.
+3. **Practicality:** support multiple local drafts and a print layout similar to the supplied form.
+4. **Quality assurance:** use test-driven development, PR checks, and manual print checks for relevant changes.
+5. **Accessibility across devices:** support Android; target iPhone and iPad, identified as untested until verified. Offline use after setup is desirable but not mandatory for version 1.
+
+The first milestone is narrower: one reimbursement request, one receipt, German UI, and PDF generation, without request persistence, submission status, or automatic printing.
+
+## 2. Constraints
+
+- Repository: public `ThiemoWeiss/gh-myreceipts`; deployment: GitHub Pages over HTTPS.
+- Feature branches and pull requests into `main`; automated tests and build on every PR, with successful test results linked in the PR.
+- No requirement for a second person's approval; published code changes still require careful review.
+- UI languages: German (Germany) and English (US), with English and language switching added after the first milestone.
+- Documentation: architecture and agile plan in US English; user documentation in each available UI language; code comments in English.
+- The first full request format permits at most ten receipt entries. Payment approval and subsequent sections are not filled by the app initially.
+- The user-supplied `Gospelhouse-Antrag-Kostenerstattung.pdf`, currently outside the project, is the reference for the PDF's appearance. No exact pixel-level tolerance has yet been agreed. Its upper "Belegnummer" field must not be filled; the form says receipts must be submitted as loose attachments.
+- The form lists the billing offices GH AA, GH DON, GH FLB, GH GD, GH NÖ, GH SHA, GH WÜ, and GH Zentrale; exactly one is selected per request.
+- The selected application stack is React, TypeScript, and Vite, with Vitest and React Testing Library for testing. The PDF library and supported browser versions are not yet selected.
+
+## 3. System context
+
+The user interacts with the PWA on their device. GitHub Pages serves the application code over HTTPS; the app is intended to process request data locally. On submission, the app generates a PDF and opens the print dialog; the user explicitly initiates printing.
+
+The app must not send requests, IBANs, or signatures to GitHub Pages or another service. Serving the app still involves ordinary network connections to the hosting provider. Printing necessarily transfers the document to the selected printer.
+
+The user can choose a JPG signature for a local copy. The planned backup feature exports and imports a local file; signature inclusion is optional. The app must warn that backups contain sensitive personal data and that the operating system or a cloud-synchronized destination can copy an exported file beyond the device. The app cannot guarantee the behavior of external synchronization.
+
+## 4. Proposed building blocks
+
+These are responsibilities, not selected libraries or a required code structure:
+
+- **Interface:** request editing, preferences, language selection, submission, and backup controls.
+- **Request logic:** receipt limits, required fields, numbering starting over for each request, totals, and request status transitions.
+- **Local persistence:** settings, requests, and an optional copied signature. Not required in the first milestone.
+- **PDF generation:** produce a locally generated document resembling the provided form.
+- **Browser and device integration:** file selection, local import/export, installation, and user-initiated printing.
+- **Delivery and checks:** source control, build, automated tests, PR reporting, and HTTPS deployment.
+
+No backend or electronic delivery service is part of the current proposal.
+
+## 5. Main flows
+
+### First milestone
+
+The user enters one reimbursement request and one receipt in German and generates a PDF. No request persistence or submission state is required.
+
+### Later submission flow
+
+1. The user edits an open request with up to ten receipts.
+2. The app checks the required request and receipt fields.
+3. On submission, the request is marked submitted; the configured date and signature behavior is applied, the PDF is generated, and the print dialog opens.
+4. The user starts printing explicitly. The browser cannot reliably confirm that paper was printed or distinguish every dialog outcome.
+5. On PDF-generation failure, the user decides the request status. After the print dialog, status changes are available through a separate action rather than an automatic prompt.
+6. A submitted request can be withdrawn and corrected; on resubmission, the user chooses whether to retain or update the previous applicant-signature date.
+
+### Preferences and backup
+
+Settings can provide applicant details and other defaults. When a setting changes, the user chooses which open requests receive the change; submitted requests are not changed. Backup export includes settings and requests and offers optional inclusion of the locally stored signature.
+
+## 6. Decisions and risks
+
+- **Local browser storage:** persistent use is planned after the first milestone, but browser data can be removed or evicted. A local backup reduces recovery risk but does not guarantee retention.
+- **Signature:** the app uses a local copy rather than relying on continued access to the original JPG. A missing original does not invalidate the copy. If inclusion is enabled but the copy is missing or unreadable, warn before submission and allow the user to submit without it.
+- **Print completion:** actual physical printing cannot be reliably verified by the PWA. The user controls printing and can change status separately.
+- **External file synchronization:** a local export can still be synchronized by the device or a configured service; warn rather than claim this is technically preventable.
+- **Public code:** test fixtures and logs must not contain real personal data or secrets. Do not introduce analytics or other data transfers that conflict with the privacy requirement.
+- **Apple compatibility:** iPhone and iPad support remains unverified until practical device tests are available.
+- **Digital processing:** legal and financial requirements for future electronic submission require separate investigation before that feature is designed.
+
+## 7. Open decisions
+
+- Select a PDF library after comparing it against the agreed requirements.
+- Define minimum supported browser versions and a practical browser/device test matrix.
+- Define import-conflict handling, receipt-number conflict behavior, and preservation of submitted-request output when settings change.
+- Define the controls and testing approach for local data access and export warnings.
+- Determine the exact visual acceptance criteria for the PDF with the form owner.

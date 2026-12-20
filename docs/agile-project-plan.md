@@ -1,0 +1,89 @@
+# GH MyReceipts — Agile Project Plan
+
+Status: draft. The order below is proposed; it does not prescribe sprint length or delivery dates.
+
+## Goal
+
+Help Gospelhouse users prepare an expense reimbursement request in the prescribed paper form. The application is not intended to be a tamper-resistant expense ledger. Digital submission, legal compliance for digital workflows, and receipt text recognition are outside the initial scope.
+
+## Working agreements
+
+- Develop each feature on a feature branch and merge it into `main` through a pull request.
+- Use test-driven development: write a failing test first, implement the change, then run the relevant tests.
+- Run automated tests and a build for every pull request. Link the successful test results in the pull request.
+- Review changes carefully; approval by a second person is not mandatory.
+- Manually check a printed output when changes affect the PDF or printing.
+- Document delivered functionality in every currently available UI language. Maintain the project plan and architecture documentation in US English and write code comments in English.
+- Do not act on assumptions without explicit permission; ask when a requirement is unclear.
+
+## Cross-cutting requirements
+
+- Build an installable PWA and deploy it using HTTPS on GitHub Pages.
+- Use React, TypeScript, and Vite, with Vitest and React Testing Library for testing.
+- The public repository is planned as `ThiemoWeiss/gh-myreceipts`. Do not commit real request data, IBANs, signatures, or secrets; use synthetic test data.
+- The app must not transmit requests, IBANs, or signatures off the device, except when the user explicitly starts printing. Do not send requests electronically.
+- Warn users that an exported backup contains personal data and that a device or cloud-synchronized destination may copy it beyond the device. The app cannot guarantee what the operating system does with exported files.
+- Support Android. iPhone and iPad are targets but must be identified as untested until device testing is available.
+- Offline operation after initial setup is desirable, but not a release requirement for version 1.
+
+## Proposed milestones
+
+### 1. First vertical slice: one receipt and a PDF
+
+Deliver a German-language interface that captures one reimbursement request and one receipt and generates a PDF resembling the supplied form.
+
+Acceptance:
+- The form captures the details needed for a reimbursement request and one receipt, including the selected billing office.
+- The PDF presents the captured details in the form layout; sections starting with payment approval remain unfilled.
+- The reference is the user-supplied `Gospelhouse-Antrag-Kostenerstattung.pdf`, currently outside the project. Its upper "Belegnummer" field must not be filled, and it states that receipts must be submitted as loose attachments.
+- Automated tests and build pass; a representative PDF is checked in a manual printout.
+- User documentation is available in German.
+- There is no request persistence, submission status, or automatic print dialog in this milestone. English and language switching follow later.
+
+### 2. Open requests and receipt management
+
+- Store data locally and allow multiple open requests.
+- Add, edit, and delete receipt entries, with a maximum of ten entries per request.
+- Require a receipt number, date, description, and amount for each entered receipt.
+- Calculate the total automatically. Accept positive, negative, and zero amounts with two decimal places.
+- Add optional automatic receipt numbering, starting over for each request, manual changes, and renumbering from 1.
+
+### 3. Preferences and languages
+
+- Provide defaults for donation waiver, applicant name, email, IBAN, and exactly one billing office.
+- The form lists these billing offices: GH AA, GH DON, GH FLB, GH GD, GH NÖ, GH SHA, GH WÜ, and GH Zentrale.
+- Provide settings for automatic receipt numbering, automatic applicant-signature date on submission, currency symbol, and use of a locally copied JPG signature.
+- Offer `YYYY-mm-dd` and `dd.mm.YYYY` for date input and display, previewed using the current date; default to `dd.mm.YYYY`.
+- Use `€` as the default currency symbol. Initially support one currency; the symbol is for display.
+- Let users choose which open requests receive a configuration change; do not change submitted requests.
+- Add English (US), language switching, and corresponding English user documentation.
+
+### 4. Submission and correction
+
+- Validate name, billing office, and at least one receipt. Require IBAN for reimbursement.
+- Add the donation-waiver option, which does not require IBAN.
+- Mark the request submitted when the user initiates submission after validation, create the PDF, and immediately open the print dialog. Printing is explicitly started by the user.
+- Apply the configured date and signature behavior. If signature inclusion is enabled but the local copy is missing or unreadable, warn before submission and allow the user to submit without it.
+- If PDF generation fails, let the user decide what happens to the request status. Do not prompt after the print dialog; provide a separate action to change the status.
+- Allow a submitted request to be withdrawn and corrected. On resubmission, ask whether to retain or update the previous applicant-signature date.
+- Leave payment approval and later sections unfilled. Do not electronically send the request.
+
+### 5. Backup and platform verification
+
+- Provide local export and import for settings and requests. At export, let the user choose whether to include the locally stored signature, and warn about the risks.
+- Verify the supported Android experience using available devices and browsers.
+- Test iPhone and iPad when devices become available; until then, document those platforms as untested.
+- Assess offline behavior and add support where feasible without presenting it as a version 1 requirement.
+
+The milestones are a proposed ordering, not a commitment to implement each as one pull request. Keep feature branches and PRs small enough for meaningful review.
+
+## Questions to resolve before the affected work
+
+- Which PDF library and minimum browser versions should be used?
+- How should backup import handle conflicts with existing settings and requests?
+- What should happen if receipt numbers are duplicated or a numbered receipt is deleted?
+- How should PDF regeneration preserve the appearance and data of a submitted request after settings change?
+- What precise local-access and storage safeguards are appropriate for the selected browsers?
+- Who will test on iPhone and iPad, and which versions can be supported after testing?
+
+Revisit priorities after each usable increment. More than ten receipts, receipt OCR, and a secure digital submission process are future topics, not commitments for the initial version.
