@@ -54,6 +54,8 @@ Status: implemented for automated verification; browser persistence and the ten-
 
 ### 3. Preferences and languages
 
+Status for version 1.x.x: English (US) and language switching are deferred. The complete 1.x.x UI remains German.
+
 - Provide defaults for donation waiver, applicant name, email, IBAN, and exactly one billing office.
 - The form lists these billing offices: GH AA, GH DON, GH FLB, GH GD, GH NÖ, GH SHA, GH WÜ, and GH Zentrale.
 - Provide settings for automatic receipt numbering, automatic applicant-signature date on submission, currency symbol, and use of a locally copied JPG signature.
