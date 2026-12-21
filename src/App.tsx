@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createReimbursementPdf } from './pdf'
 import type { ReimbursementData } from './pdf'
@@ -35,23 +35,49 @@ export default function App() {
   })
   const [activeRequestId, setActiveRequestId] = useState(() => requests[0]?.id ?? '')
   const [error, setError] = useState('')
-  const [previewUrl, setPreviewUrl] = useState('')
+  const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({})
+  const previewUrlsRef = useRef(previewUrls)
+
+  useEffect(() => {
+    previewUrlsRef.current = previewUrls
+  }, [previewUrls])
 
   const activeRequest = requests.find((request) => request.id === activeRequestId) ?? requests[0]!
+  const previewUrl = previewUrls[activeRequest.id] ?? ''
+  const usedBillingOffices = new Set(
+    requests
+      .filter((request) => request.id !== activeRequest.id)
+      .map((request) => request.billingOffice)
+      .filter(Boolean),
+  )
+  const availableBillingOffices = billingOffices.filter((office) =>
+    office === activeRequest.billingOffice || !usedBillingOffices.has(office),
+  )
 
   useEffect(() => {
     return () => {
-      if (previewUrl) {
-        URL.revokeObjectURL(previewUrl)
-      }
+      Object.values(previewUrlsRef.current).forEach((url) => URL.revokeObjectURL(url))
     }
-  }, [previewUrl])
+  }, [])
 
   useEffect(() => {
     saveOpenRequests(requests)
   }, [requests])
 
+  const invalidatePreview = (requestId: string) => {
+    setPreviewUrls((current) => {
+      const url = current[requestId]
+      if (url) {
+        URL.revokeObjectURL(url)
+      }
+      const remaining = { ...current }
+      delete remaining[requestId]
+      return remaining
+    })
+  }
+
   const updateRequest = (changes: Partial<OpenRequest>) => {
+    invalidatePreview(activeRequest.id)
     setRequests((current) =>
       current.map((request) =>
         request.id === activeRequest.id ? { ...request, ...changes } : request))
@@ -71,6 +97,7 @@ export default function App() {
   }
 
   const deleteRequest = () => {
+    invalidatePreview(activeRequest.id)
     if (requests.length === 1) {
       const request = createOpenRequest()
       setRequests([request])
@@ -83,6 +110,7 @@ export default function App() {
   }
 
   const addActiveReceipt = () => {
+    invalidatePreview(activeRequest.id)
     try {
       setRequests((current) =>
         current.map((request) =>
@@ -103,6 +131,7 @@ export default function App() {
     receiptId: string,
     changes: Partial<Omit<Receipt, 'id'>>,
   ) => {
+    invalidatePreview(activeRequest.id)
     setRequests((current) =>
       current.map((request) =>
         request.id === activeRequest.id
@@ -111,6 +140,7 @@ export default function App() {
   }
 
   const removeActiveReceipt = (receiptId: string) => {
+    invalidatePreview(activeRequest.id)
     setRequests((current) =>
       current.map((request) =>
         request.id === activeRequest.id
@@ -163,7 +193,7 @@ export default function App() {
       const pdfBuffer = new ArrayBuffer(pdf.byteLength)
       new Uint8Array(pdfBuffer).set(pdf)
       const url = URL.createObjectURL(new Blob([pdfBuffer], { type: 'application/pdf' }))
-      setPreviewUrl(url)
+      setPreviewUrls((current) => ({ ...current, [activeRequest.id]: url }))
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Das PDF konnte nicht erzeugt werden.')
     }
@@ -198,7 +228,7 @@ export default function App() {
             )}
           >
             <option value="">Bitte wählen</option>
-            {billingOffices.map((office) => (
+            {availableBillingOffices.map((office) => (
               <option key={office} value={office}>{office}</option>
             ))}
           </select>

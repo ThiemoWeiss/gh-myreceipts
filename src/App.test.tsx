@@ -71,3 +71,33 @@ test('creates a second open request and manages its receipts', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
   expect(screen.getAllByText('Beleg 1').length).toBeGreaterThan(0)
 })
+
+test('does not offer an office already used by another open request', () => {
+  cleanup()
+  render(<App />)
+  fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH FLB' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Neuen Antrag erstellen' }))
+  const officeSelect = screen.getByLabelText('Abrechnungsstelle') as HTMLSelectElement
+  expect(Array.from(officeSelect.options).some((option) => option.value === 'GH FLB')).toBe(false)
+})
+
+test('switches the PDF preview with the selected open request', async () => {
+  cleanup()
+  render(<App />)
+  fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH FLB' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
+  fireEvent.change(screen.getByLabelText('Name, Vorname'), { target: { value: 'Erika Muster' } })
+  fireEvent.change(screen.getByLabelText('Belegnummer'), { target: { value: '1' } })
+  fireEvent.change(screen.getByLabelText('Datum'), { target: { value: '21.12.2026' } })
+  fireEvent.change(screen.getByLabelText('Beschreibung'), { target: { value: 'Testmaterial' } })
+  fireEvent.change(screen.getByLabelText('Betrag'), { target: { value: '12,34' } })
+  fireEvent.change(screen.getByLabelText('IBAN'), { target: { value: 'DE02123456789012345678' } })
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+  await waitFor(() => expect(screen.getByTitle('PDF-Vorschau')).toBeTruthy())
+
+  fireEvent.click(screen.getByRole('button', { name: 'Neuen Antrag erstellen' }))
+  expect(screen.queryByTitle('PDF-Vorschau')).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: 'GH FLB' }))
+  expect(screen.getByTitle('PDF-Vorschau')).toBeTruthy()
+})
