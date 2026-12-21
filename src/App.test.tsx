@@ -1,6 +1,29 @@
-import { render, screen } from '@testing-library/react'
-import { expect, test } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App'
+
+vi.mock('./pdf', () => ({
+  createReimbursementPdf: vi.fn().mockResolvedValue(
+    new Uint8Array([37, 80, 68, 70, 45, 49]),
+  ),
+}))
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+    ok: true,
+    arrayBuffer: vi.fn().mockResolvedValue(new ArrayBuffer(32)),
+  }))
+  vi.stubGlobal('URL', {
+    ...URL,
+    createObjectURL: vi.fn(() => 'blob:reimbursement-preview'),
+    revokeObjectURL: vi.fn(),
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
+})
 
 test('shows the reimbursement form', () => {
   render(<App />)
@@ -13,4 +36,22 @@ test('shows the reimbursement form', () => {
   expect(screen.getByLabelText('Datum')).toBeTruthy()
   expect(screen.getByLabelText('Beschreibung')).toBeTruthy()
   expect(screen.getByLabelText('Betrag')).toBeTruthy()
+})
+
+test('shows the generated PDF in a preview and offers a download', async () => {
+  cleanup()
+  render(<App />)
+  fireEvent.change(screen.getByLabelText('Name, Vorname'), { target: { value: 'Erika Muster' } })
+  fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH FLB' } })
+  fireEvent.change(screen.getByLabelText('Belegnummer'), { target: { value: '1' } })
+  fireEvent.change(screen.getByLabelText('Datum'), { target: { value: '21.12.2026' } })
+  fireEvent.change(screen.getByLabelText('Beschreibung'), { target: { value: 'Testmaterial' } })
+  fireEvent.change(screen.getByLabelText('Betrag'), { target: { value: '12,34' } })
+  fireEvent.change(screen.getByLabelText('IBAN'), { target: { value: 'DE02123456789012345678' } })
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+
+  await waitFor(() => {
+    expect(screen.getByTitle('PDF-Vorschau')).toBeTruthy()
+  })
+  expect(screen.getByRole('link', { name: 'PDF herunterladen' })).toBeTruthy()
 })

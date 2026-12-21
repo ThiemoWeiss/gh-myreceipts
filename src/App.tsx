@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createReimbursementPdf } from './pdf'
 import type { ReimbursementData } from './pdf'
@@ -28,6 +28,15 @@ export default function App() {
     receiptAmount: '',
   })
   const [error, setError] = useState('')
+  const [previewUrl, setPreviewUrl] = useState('')
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl)
+      }
+    }
+  }, [previewUrl])
 
   const update = (field: keyof ReimbursementData, value: string | boolean) => {
     setData((current) => ({ ...current, [field]: value }))
@@ -60,11 +69,7 @@ export default function App() {
       const pdfBuffer = new ArrayBuffer(pdf.byteLength)
       new Uint8Array(pdfBuffer).set(pdf)
       const url = URL.createObjectURL(new Blob([pdfBuffer], { type: 'application/pdf' }))
-      const link = document.createElement('a')
-      link.href = url
-      link.download = 'Gospelhouse-Antrag-Kostenerstattung.pdf'
-      link.click()
-      URL.revokeObjectURL(url)
+      setPreviewUrl(url)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Das PDF konnte nicht erzeugt werden.')
     }
@@ -153,6 +158,22 @@ export default function App() {
         {error && <p role="alert">{error}</p>}
         <button type="submit">PDF erzeugen</button>
       </form>
+      {previewUrl && (
+        <section className="pdf-preview">
+          <h2>PDF-Vorschau</h2>
+          <iframe
+            title="PDF-Vorschau"
+            src={previewUrl}
+          />
+          <a
+            href={previewUrl}
+            download="Gospelhouse-Antrag-Kostenerstattung.pdf"
+            role="link"
+          >
+            PDF herunterladen
+          </a>
+        </section>
+      )}
     </main>
   )
 }
