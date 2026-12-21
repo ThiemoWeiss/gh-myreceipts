@@ -152,6 +152,42 @@ label.donation-waiver-option input {
   padding: 0;
 }
 
+.backup-section,
+.backup-conflict {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.backup-section {
+  min-width: 0;
+  border-top: 1px solid #d1d5db;
+  padding-top: 1rem;
+}
+
+.backup-section label {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.backup-section input[type="file"] {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.backup-section button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.backup-conflict {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid #9ca3af;
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
 .configuration fieldset:not(.configuration-fields) label {
   display: flex;
   grid-template-columns: none;

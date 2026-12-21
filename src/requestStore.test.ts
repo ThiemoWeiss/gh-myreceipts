@@ -70,9 +70,10 @@ describe('open request storage', () => {
     expect(loadOpenRequests()).toHaveLength(2)
   })
 
-  test('returns no requests when local storage contains invalid JSON', () => {
+  test('reports invalid stored requests without overwriting them', () => {
     localStorage.setItem('gh-myreceipts.open-requests.v1', '{invalid')
-    expect(loadOpenRequests()).toEqual([])
+    expect(() => loadOpenRequests()).toThrow()
+    expect(localStorage.getItem('gh-myreceipts.open-requests.v1')).toBe('{invalid')
   })
 
   test('adds, updates, and removes a receipt', () => {

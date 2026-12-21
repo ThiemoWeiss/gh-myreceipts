@@ -47,7 +47,7 @@ Acceptance:
 Status: implemented for automated verification; browser persistence and the ten-receipt boundary are in implementation.
 
 - Store data locally and allow multiple open requests.
-- Add, edit, and delete receipt entries, with a maximum of ten entries per request.
+- Add, edit, and delete receipt entries, with a maximum of ten entries per request. A backup merge may temporarily exceed this limit; adding receipts and generating a PDF remain blocked until the count is reduced.
 - Require a receipt number, date, description, and amount for each entered receipt.
 - Calculate the total automatically. Accept positive, negative, and zero amounts with two decimal places.
 - Add optional automatic receipt numbering, starting over for each request, manual changes, and renumbering from 1.
@@ -78,7 +78,11 @@ Status preferences: applicant defaults and selected-open-request adoption are im
 
 ### 5. Backup and platform verification
 
-- Provide local export and import for settings and requests. At export, let the user choose whether to include the locally stored signature, and warn about the risks.
+Status: local JSON export and import for open requests and preferences are implemented for automated verification; user and device verification remain pending. Signature backup follows signature support.
+
+- Provide local export and import for settings and requests. At export, let the user choose whether to include the locally stored signature once signature support exists, and warn about the risks.
+- Ask whether each conflicting imported request is current; let the user skip it, replace the existing request, or merge receipts. Keep existing request fields and matching receipt IDs when merging. Do not write staged imports until all conflicts are resolved.
+- With explicit confirmation, allow unreadable stored requests or preferences to be replaced from a backup. Check for storage changes during import and report save or rollback failures.
 - Verify the supported Android experience using available devices and browsers.
 - Test iPhone and iPad when devices become available; until then, document those platforms as untested.
 - Assess offline behavior and add support where feasible without presenting it as a version 1 requirement.
@@ -89,9 +93,9 @@ The milestones are a proposed ordering, not a commitment to implement each as on
 
 - **PDF library:** pdf-lib is selected for the first vertical slice. It supports loading and modifying the supplied one-page PDF, browser-based output, MIT licensing, maintenance, and automated verification. jsPDF can create PDF documents but requires additional template-overlay integration for this workflow.
 - **Minimum browser versions:** test Chrome and Firefox on Android 17 first. iPhone and iPad remain untested until practical device testing is available; no Apple tester is assigned yet.
-- **Backup import:** merge existing and imported data; existing settings and requests take precedence.
+- **Backup import:** existing settings take precedence. For each request-ID or billing-office conflict, the user decides whether to skip, replace, or merge; existing request fields and receipt IDs take precedence when merging. Abort rather than guess if one imported request conflicts with multiple existing requests.
 - **Receipt numbering:** warn for duplicate receipt numbers but allow submission. A deleted receipt does not trigger automatic renumbering; renumbering is a separate manual action.
 - **Submitted request PDF:** freeze submitted-request data and PDF output as-is. Configuration changes must not change them.
 - **Local storage safeguards:** warn when browser data may be deleted or lost, and warn that export files contain personal data. Do not provide automatic export to cloud destinations.
 
-Revisit priorities after each usable increment. More than ten receipts, receipt OCR, and a secure digital submission process are future topics, not commitments for the initial version.
+Revisit priorities after each usable increment. Ordinary entry or PDF submission of more than ten receipts, receipt OCR, and a secure digital submission process are future topics, not commitments for the initial version.

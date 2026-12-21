@@ -1,3 +1,4 @@
+import { billingOffices } from './requestStore'
 import type { OpenRequest } from './requestStore'
 
 export type Preferences = {
@@ -11,23 +12,33 @@ export type Preferences = {
 const STORAGE_KEY = 'gh-myreceipts.preferences.v1'
 
 export function loadPreferences(): Preferences {
-  const serialized = localStorage.getItem(STORAGE_KEY)
+  const serialized = getStoredPreferencesSnapshot()
   if (serialized === null) {
     return createDefaultPreferences()
   }
 
-  const parsed: unknown = JSON.parse(serialized)
+  return parsePreferences(JSON.parse(serialized))
+}
+
+export function parsePreferences(parsed: unknown): Preferences {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('Invalid preferences')
   }
   const values = parsed as Record<string, unknown>
   const defaults = createDefaultPreferences()
+  if (Object.keys(values).some((key) => !Object.hasOwn(defaults, key))) {
+    throw new Error('Invalid preferences')
+  }
   for (const key of ['applicantName', 'email', 'iban', 'billingOffice'] as const) {
     if (values[key] !== undefined && typeof values[key] !== 'string') {
       throw new Error('Invalid preferences')
     }
   }
   if (values.donationWaiver !== undefined && typeof values.donationWaiver !== 'boolean') {
+    throw new Error('Invalid preferences')
+  }
+  if (typeof values.billingOffice === 'string' && values.billingOffice
+    && !billingOffices.some((office) => office === values.billingOffice)) {
     throw new Error('Invalid preferences')
   }
   return {
@@ -51,6 +62,15 @@ export function createDefaultPreferences(): Preferences {
 
 export function savePreferences(preferences: Preferences): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences))
+}
+
+export function getStoredPreferencesSnapshot(): string | null {
+  return localStorage.getItem(STORAGE_KEY)
+}
+
+export function restoreStoredPreferencesSnapshot(serialized: string | null): void {
+  if (serialized === null) localStorage.removeItem(STORAGE_KEY)
+  else localStorage.setItem(STORAGE_KEY, serialized)
 }
 
 export function applyPreferencesToOpenRequests(

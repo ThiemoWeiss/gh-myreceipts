@@ -1,8 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App'
-import { savePreferences } from './preferencesStore'
+import { createDefaultPreferences, savePreferences } from './preferencesStore'
 import { createReimbursementPdf } from './pdf'
+import { createOpenRequest, saveOpenRequests } from './requestStore'
+import { serializeBackup } from './backup'
 
 vi.mock('./pdf', () => ({
   createReimbursementPdf: vi.fn().mockResolvedValue(
@@ -32,6 +34,200 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+test('offers a local backup with a warning about sensitive and synchronized files', () => {
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  expect(screen.getByText(/Cloud-Synchronisierung/)).toBeTruthy()
+  expect(screen.getByText(/Browserdaten können verloren gehen/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Sicherung exportieren' }))
+  expect(URL.createObjectURL).toHaveBeenCalled()
+  expect(click).toHaveBeenCalled()
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+test('does not export stale settings changed in another tab', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  savePreferences({ ...createDefaultPreferences(), applicantName: 'Neue Vorgabe' })
+  fireEvent.click(screen.getByRole('button', { name: 'Sicherung exportieren' }))
+  expect(screen.getByRole('alert').textContent).toContain('zwischenzeitlich geändert')
+  expect(URL.createObjectURL).not.toHaveBeenCalled()
+})
+
+test('asks before merging an imported request and blocks PDFs with more than ten receipts', async () => {
+  const existing = {
+    ...createOpenRequest(), applicantName: 'Erika Muster', billingOffice: 'GH AA', donationWaiver: true,
+    receipts: Array.from({ length: 6 }, (_, index) => ({
+      id: `existing-${index}`, number: String(index), date: '21.12.2026', description: 'Alt', amount: '1,00',
+    })),
+  }
+  const imported = {
+    ...createOpenRequest(), applicantName: 'Max Muster', billingOffice: 'GH AA',
+    receipts: Array.from({ length: 6 }, (_, index) => ({
+      id: `imported-${index}`, number: String(index), date: '21.12.2026', description: 'Neu', amount: '1,00',
+    })),
+  }
+  saveOpenRequests([existing])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  const file = new File([serializeBackup(createDefaultPreferences(), [imported])], 'backup.json', { type: 'application/json' })
+  fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
+
+  expect(await screen.findByText(/Ist der zu importierende Antrag noch aktuell/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Ja, importieren' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Anträge zusammenführen' }))
+  expect(await screen.findByRole('status')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Erika Muster')
+  expect(screen.getAllByRole('button', { name: /löschen/ }).filter((button) =>
+    button.getAttribute('aria-label')?.startsWith('Beleg '))).toHaveLength(12)
+  expect((screen.getByRole('button', { name: 'Beleg hinzufügen' }) as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+  expect(screen.getByRole('alert').textContent).toContain('höchstens zehn')
+  expect(createReimbursementPdf).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg 12 löschen' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg 11 löschen' }))
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+  await waitFor(() => expect(createReimbursementPdf).toHaveBeenCalled())
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg 10 löschen' }))
+  expect((screen.getByRole('button', { name: 'Beleg hinzufügen' }) as HTMLButtonElement).disabled).toBe(false)
+})
+
+test('skips an outdated conflicting request without changing the existing request', async () => {
+  const existing = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Erika Muster' }
+  const imported = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Max Muster' }
+  saveOpenRequests([existing])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  const file = new File([serializeBackup(createDefaultPreferences(), [imported])], 'backup.json')
+  fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
+  await screen.findByText(/Ist der zu importierende Antrag noch aktuell/)
+  fireEvent.click(screen.getByRole('button', { name: 'Nein, auslassen' }))
+  expect((await screen.findByRole('status')).textContent).toContain('1 ausgelassen')
+  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Erika Muster')
+})
+
+test('replaces a conflicting request only after the user chooses to replace it', async () => {
+  const existing = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Erika Muster', email: 'erika@example.test' }
+  const imported = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Max Muster', email: 'max@example.test' }
+  saveOpenRequests([existing])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  const file = new File([serializeBackup(createDefaultPreferences(), [imported])], 'backup.json')
+  fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
+  await screen.findByText(/Ist der zu importierende Antrag noch aktuell/)
+  expect(screen.getByText(/Vorhanden: Erika Muster/)).toBeTruthy()
+  expect(screen.getByText(/Sicherung: Max Muster/)).toBeTruthy()
+  fireEvent.click(screen.getByText('Vorhandene Daten anzeigen'))
+  fireEvent.click(screen.getByText('Daten aus der Sicherung anzeigen'))
+  expect(screen.getByText(/erika@example.test/)).toBeTruthy()
+  expect(screen.getByText(/max@example.test/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Ja, importieren' }))
+  expect(localStorage.getItem('gh-myreceipts.open-requests.v1')).toContain('Erika Muster')
+  fireEvent.click(screen.getByRole('button', { name: 'Antrag ersetzen' }))
+  expect((await screen.findByRole('status')).textContent).toContain('1 ersetzt')
+  expect(fetch).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Max Muster')
+})
+
+test('cancelling an import leaves even staged non-conflicting requests unchanged', async () => {
+  const existing = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Erika Muster' }
+  const free = { ...createOpenRequest(), billingOffice: 'GH DON', applicantName: 'Freier Antrag' }
+  const conflict = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Max Muster' }
+  saveOpenRequests([existing])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  const file = new File([serializeBackup(createDefaultPreferences(), [free, conflict])], 'backup.json')
+  fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
+  await screen.findByText(/Ist der zu importierende Antrag noch aktuell/)
+  fireEvent.click(screen.getByRole('button', { name: 'Import abbrechen' }))
+  expect(localStorage.getItem('gh-myreceipts.open-requests.v1')).not.toContain('Freier Antrag')
+  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  expect(screen.queryByRole('button', { name: 'GH DON' })).toBeNull()
+})
+
+test('aborts an import if another tab changes data while a conflict is being resolved', async () => {
+  const existing = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Erika Muster' }
+  const imported = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Max Muster' }
+  const newer = { ...createOpenRequest(), billingOffice: 'GH DON', applicantName: 'Anderer Tab' }
+  saveOpenRequests([existing])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  const file = new File([serializeBackup(createDefaultPreferences(), [imported])], 'backup.json')
+  fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
+  await screen.findByText(/Ist der zu importierende Antrag noch aktuell/)
+  saveOpenRequests([newer])
+  fireEvent.click(screen.getByRole('button', { name: 'Ja, importieren' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Antrag ersetzen' }))
+  expect((await screen.findByRole('alert')).textContent).toContain('zwischenzeitlich geändert')
+  expect(localStorage.getItem('gh-myreceipts.open-requests.v1')).toContain('Anderer Tab')
+})
+
+test('rejects invalid backups without changing existing requests', async () => {
+  const existing = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Erika Muster' }
+  saveOpenRequests([existing])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), {
+    target: { files: [new File(['not a backup'], 'backup.json', { type: 'application/json' })] },
+  })
+  expect(await screen.findByRole('alert')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Erika Muster')
+})
+
+test('reports file reader startup failure and lets the user retry', () => {
+  vi.stubGlobal('FileReader', class {
+    constructor() {
+      throw new Error('Reader unavailable')
+    }
+  })
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  const file = new File(['{}'], 'backup.json')
+  fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
+  expect(screen.getByRole('alert').textContent).toContain('nicht gelesen')
+  expect(screen.getByLabelText('Sicherungsdatei auswählen').matches(':disabled')).toBe(false)
+  expect(screen.getByRole('button', { name: 'Zurück zum Antrag' }).matches(':disabled')).toBe(false)
+})
+
+test('locks preference editing if import rollback fails until settings are reloaded', async () => {
+  const imported = { ...createOpenRequest(), billingOffice: 'GH AA' }
+  const preferences = { ...createDefaultPreferences(), applicantName: 'Max Muster' }
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  const setItem = Storage.prototype.setItem
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+    if (key === 'gh-myreceipts.open-requests.v1') throw new Error('Storage unavailable')
+    return setItem.call(this, key, value)
+  })
+  vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+    throw new Error('Storage unavailable')
+  })
+  const file = new File([serializeBackup(preferences, [imported])], 'backup.json')
+  fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
+  await waitFor(() => expect(screen.getAllByRole('alert').some((alert) =>
+    alert.textContent?.includes('nicht zurückgesetzt'))).toBe(true))
+  expect(screen.getByLabelText('Vorgabe Name, Vorname').matches(':disabled')).toBe(true)
+})
+
+test('requires a merged request to be reduced to ten receipts before generating a PDF', () => {
+  const request = {
+    ...createOpenRequest(), applicantName: 'Erika Muster', billingOffice: 'GH AA', donationWaiver: true,
+    receipts: Array.from({ length: 11 }, (_, index) => ({
+      id: `receipt-${index}`, number: String(index), date: '21.12.2026', description: 'Material', amount: '1,00',
+    })),
+  }
+  saveOpenRequests([request])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+  expect(screen.getByRole('alert').textContent).toContain('höchstens zehn')
+  expect(createReimbursementPdf).not.toHaveBeenCalled()
+})
+
 test('warns about unreadable preferences and prevents overwriting them', () => {
   localStorage.setItem('gh-myreceipts.preferences.v1', '{invalid')
   render(<App />)
@@ -39,6 +235,85 @@ test('warns about unreadable preferences and prevents overwriting them', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
   expect(screen.getByLabelText('Vorgabe Name, Vorname').matches(':disabled')).toBe(true)
   expect(localStorage.getItem('gh-myreceipts.preferences.v1')).toBe('{invalid')
+})
+
+test('asks before restoring unreadable preferences from a backup', async () => {
+  localStorage.setItem('gh-myreceipts.preferences.v1', '{invalid')
+  const saved = { ...createDefaultPreferences(), applicantName: 'Erika Muster' }
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  const file = new File([serializeBackup(saved, [])], 'backup.json')
+  fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
+  expect(await screen.findByText(/beschädigten lokalen Vorgaben ersetzen/)).toBeTruthy()
+  expect(localStorage.getItem('gh-myreceipts.preferences.v1')).toBe('{invalid')
+  fireEvent.click(screen.getByRole('button', { name: 'Vorgaben wiederherstellen' }))
+  expect((await screen.findByRole('status')).textContent).toContain('Vorgaben wurden übernommen')
+  expect((screen.getByLabelText('Vorgabe Name, Vorname') as HTMLInputElement).value).toBe('Erika Muster')
+})
+
+test('can leave unreadable preferences untouched when importing requests', async () => {
+  localStorage.setItem('gh-myreceipts.preferences.v1', '{invalid')
+  const imported = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Erika Muster' }
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  const file = new File([serializeBackup(createDefaultPreferences(), [imported])], 'backup.json')
+  fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
+  await screen.findByText(/beschädigten lokalen Vorgaben ersetzen/)
+  fireEvent.click(screen.getByRole('button', { name: 'Vorgaben unverändert lassen' }))
+  expect((await screen.findByRole('status')).textContent).toContain('Vorhandene Vorgaben bleiben unverändert')
+  expect(localStorage.getItem('gh-myreceipts.preferences.v1')).toBe('{invalid')
+})
+
+test('does not overwrite unreadable requests when opening the app', () => {
+  localStorage.setItem('gh-myreceipts.open-requests.v1', '{invalid')
+  render(<App />)
+  expect(screen.getByRole('alert').textContent).toContain('Anträge')
+  expect(localStorage.getItem('gh-myreceipts.open-requests.v1')).toBe('{invalid')
+})
+
+test('warns when request changes cannot be saved and allows exporting them', () => {
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  render(<App />)
+  const setItem = Storage.prototype.setItem
+  const storageSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+    if (key === 'gh-myreceipts.open-requests.v1') throw new Error('Storage unavailable')
+    return setItem.call(this, key, value)
+  })
+  fireEvent.change(screen.getByLabelText('Name, Vorname'), { target: { value: 'Erika Muster' } })
+  expect(screen.getByRole('alert').textContent).toContain('nicht gespeichert')
+  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  expect(screen.getByLabelText('Sicherungsdatei auswählen').matches(':disabled')).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Sicherung exportieren' }))
+  expect(URL.createObjectURL).toHaveBeenCalled()
+  expect(click).toHaveBeenCalled()
+  storageSpy.mockRestore()
+  fireEvent.click(screen.getByRole('button', { name: 'Anträge erneut speichern' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(localStorage.getItem('gh-myreceipts.open-requests.v1')).toContain('Erika Muster')
+})
+
+test('does not overwrite requests changed in another tab while editing', () => {
+  render(<App />)
+  const newer = { ...createOpenRequest(), applicantName: 'Anderer Tab' }
+  saveOpenRequests([newer])
+  fireEvent.change(screen.getByLabelText('Name, Vorname'), { target: { value: 'Erika Muster' } })
+  expect(screen.getByRole('alert').textContent).toContain('zwischenzeitlich geändert')
+  expect(localStorage.getItem('gh-myreceipts.open-requests.v1')).toContain('Anderer Tab')
+})
+
+test('requires confirmation before replacing unreadable requests from a backup', async () => {
+  localStorage.setItem('gh-myreceipts.open-requests.v1', '{invalid')
+  const imported = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Erika Muster' }
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  const file = new File([serializeBackup(createDefaultPreferences(), [imported])], 'backup.json', { type: 'application/json' })
+  fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
+  expect(await screen.findByText(/beschädigten lokalen Antragsdaten ersetzen/)).toBeTruthy()
+  expect(localStorage.getItem('gh-myreceipts.open-requests.v1')).toBe('{invalid')
+  fireEvent.click(screen.getByRole('button', { name: 'Beschädigte Anträge ersetzen' }))
+  await waitFor(() => expect(localStorage.getItem('gh-myreceipts.open-requests.v1')).toContain('Erika Muster'))
+  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Erika Muster')
 })
 
 test('reports preference save failures without applying unsaved values', () => {

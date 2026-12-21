@@ -1,0 +1,198 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { createDefaultPreferences, loadPreferences, savePreferences } from './preferencesStore'
+import { createOpenRequest, loadOpenRequests, saveOpenRequests } from './requestStore'
+import { captureBackupStorage, findImportConflict, parseBackup, persistImportedBackup, resolveImportConflict, serializeBackup } from './backup'
+
+beforeEach(() => localStorage.clear())
+afterEach(() => vi.restoreAllMocks())
+
+describe('local backup', () => {
+  test('round-trips settings, requests, and receipt data', () => {
+    const request = {
+      ...createOpenRequest(),
+      billingOffice: 'GH AA',
+      receipts: [{ id: 'receipt-1', number: '1', date: '', description: 'Material', amount: '12,34' }],
+    }
+    const preferences = { ...createDefaultPreferences(), applicantName: 'Erika Muster' }
+    const serialized = serializeBackup(preferences, [request])
+    expect(JSON.parse(serialized)).toEqual({
+      format: 'gh-myreceipts-backup',
+      version: 1,
+      preferences,
+      requests: [request],
+    })
+    const backup = parseBackup(serialized)
+    expect(backup.preferences).toEqual(preferences)
+    expect(backup.requests).toEqual([request])
+  })
+
+  test('rejects invalid files and unknown backup versions', () => {
+    expect(() => parseBackup('{invalid')).toThrow()
+    expect(() => parseBackup('{"format":"gh-myreceipts-backup","version":2}')).toThrow()
+    expect(() => parseBackup('{"format":"gh-myreceipts-backup","version":1,"preferences":{},"requests":[]}')).toThrow()
+  })
+
+  test('rejects malformed or duplicate request and receipt identifiers', () => {
+    const request = createOpenRequest()
+    const data = {
+      format: 'gh-myreceipts-backup',
+      version: 1,
+      preferences: createDefaultPreferences(),
+      requests: [request, request],
+    }
+    expect(() => parseBackup(JSON.stringify(data))).toThrow()
+    const duplicateReceipt = { id: 'same', number: '', date: '', description: '', amount: '0,00' }
+    data.requests = [{ ...request, receipts: [duplicateReceipt, duplicateReceipt] }]
+    expect(() => parseBackup(JSON.stringify(data))).toThrow()
+  })
+
+  test('rejects unknown fields instead of silently discarding data', () => {
+    const request = { ...createOpenRequest(), unexpectedField: 'data' }
+    const data = {
+      format: 'gh-myreceipts-backup',
+      version: 1,
+      preferences: createDefaultPreferences(),
+      requests: [request],
+    }
+    expect(() => parseBackup(JSON.stringify(data))).toThrow()
+    expect(() => parseBackup(JSON.stringify({
+      ...data,
+      requests: [createOpenRequest()],
+      preferences: { ...data.preferences, unexpectedField: 'data' },
+    }))).toThrow()
+  })
+
+  test('finds conflicts by request ID or assigned billing office', () => {
+    const existing = { ...createOpenRequest(), billingOffice: 'GH AA' }
+    expect(findImportConflict([existing], { ...createOpenRequest(), billingOffice: 'GH AA' })).toEqual(existing)
+    expect(findImportConflict([existing], { ...existing, billingOffice: 'GH DON' })).toEqual(existing)
+    expect(findImportConflict([existing], { ...createOpenRequest(), billingOffice: '' })).toBeUndefined()
+  })
+
+  test('rejects a request that conflicts with two different existing requests', () => {
+    const first = { ...createOpenRequest(), billingOffice: 'GH AA' }
+    const second = { ...createOpenRequest(), billingOffice: 'GH DON' }
+    expect(() => findImportConflict([first, second], { ...first, billingOffice: 'GH DON' })).toThrow()
+  })
+
+  test('merges receipts by ID, preserving existing fields and permitting more than ten', () => {
+    const existing = {
+      ...createOpenRequest(),
+      applicantName: 'Erika Muster',
+      billingOffice: 'GH AA',
+      receipts: Array.from({ length: 6 }, (_, index) => ({
+        id: `existing-${index}`, number: String(index), date: '', description: 'Alt', amount: '1,00',
+      })),
+    }
+    const imported = {
+      ...createOpenRequest(),
+      applicantName: 'Max Muster',
+      billingOffice: 'GH AA',
+      receipts: [
+        { ...existing.receipts[0], description: 'Anders' },
+        ...Array.from({ length: 6 }, (_, index) => ({
+          id: `imported-${index}`, number: String(index), date: '', description: 'Neu', amount: '2,00',
+        })),
+      ],
+    }
+    const merged = resolveImportConflict(existing, imported, 'merge')
+    expect(merged.id).toBe(existing.id)
+    expect(merged.applicantName).toBe('Erika Muster')
+    expect(merged.receipts).toHaveLength(12)
+    expect(merged.receipts[0].description).toBe('Alt')
+    expect(parseBackup(serializeBackup(createDefaultPreferences(), [merged])).requests[0].receipts).toHaveLength(12)
+  })
+
+  test('replaces an existing request only when explicitly selected', () => {
+    const existing = { ...createOpenRequest(), billingOffice: 'GH AA' }
+    const imported = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Erika Muster' }
+    expect(resolveImportConflict(existing, imported, 'replace')).toEqual(imported)
+  })
+
+  test('keeps existing settings while saving imported requests', () => {
+    const current = { ...createDefaultPreferences(), applicantName: 'Erika Muster' }
+    const incoming = { ...createDefaultPreferences(), applicantName: 'Max Muster' }
+    const request = createOpenRequest()
+    savePreferences(current)
+    persistImportedBackup([request], incoming, captureBackupStorage())
+    expect(loadPreferences()).toEqual(current)
+    expect(loadOpenRequests()).toEqual([request])
+  })
+
+  test('imports settings when none are stored', () => {
+    const incoming = { ...createDefaultPreferences(), applicantName: 'Max Muster' }
+    const request = createOpenRequest()
+    expect(persistImportedBackup([request], incoming, captureBackupStorage())).toBe(true)
+    expect(loadPreferences()).toEqual(incoming)
+    expect(loadOpenRequests()).toEqual([request])
+  })
+
+  test('restores unreadable settings only when explicitly requested', () => {
+    localStorage.setItem('gh-myreceipts.preferences.v1', '{invalid')
+    const incoming = { ...createDefaultPreferences(), applicantName: 'Max Muster' }
+    const snapshot = captureBackupStorage()
+    expect(persistImportedBackup([createOpenRequest()], incoming, snapshot, true)).toBe(true)
+    expect(loadPreferences()).toEqual(incoming)
+  })
+
+  test('restores the original unreadable settings when saving requests fails', () => {
+    localStorage.setItem('gh-myreceipts.preferences.v1', '{invalid')
+    const snapshot = captureBackupStorage()
+    const setItem = Storage.prototype.setItem
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === 'gh-myreceipts.open-requests.v1') throw new Error('Storage unavailable')
+      return setItem.call(this, key, value)
+    })
+    expect(() => persistImportedBackup([createOpenRequest()], createDefaultPreferences(), snapshot, true)).toThrow()
+    expect(localStorage.getItem('gh-myreceipts.preferences.v1')).toBe('{invalid')
+  })
+
+  test('rolls back newly imported settings if saving requests fails', () => {
+    const existing = createOpenRequest()
+    saveOpenRequests([existing])
+    const setItem = Storage.prototype.setItem
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === 'gh-myreceipts.open-requests.v1') throw new Error('Storage unavailable')
+      return setItem.call(this, key, value)
+    })
+    const snapshot = captureBackupStorage()
+    expect(() => persistImportedBackup([createOpenRequest()], createDefaultPreferences(), snapshot)).toThrow()
+    expect(localStorage.getItem('gh-myreceipts.preferences.v1')).toBeNull()
+    expect(loadOpenRequests()).toEqual([existing])
+  })
+
+  test('reports explicitly when rollback of imported settings also fails', () => {
+    const setItem = Storage.prototype.setItem
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === 'gh-myreceipts.open-requests.v1') throw new Error('Storage unavailable')
+      return setItem.call(this, key, value)
+    })
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new Error('Storage unavailable')
+    })
+    const snapshot = captureBackupStorage()
+    expect(() => persistImportedBackup([createOpenRequest()], createDefaultPreferences(), snapshot))
+      .toThrow('Vorgaben konnten nicht zurückgesetzt werden')
+  })
+
+  test('does not overwrite requests changed in another tab during import', () => {
+    saveOpenRequests([createOpenRequest()])
+    const snapshot = captureBackupStorage()
+    const newer = { ...createOpenRequest(), applicantName: 'Neuer Antrag' }
+    saveOpenRequests([newer])
+    expect(() => persistImportedBackup([createOpenRequest()], createDefaultPreferences(), snapshot))
+      .toThrow('zwischenzeitlich geändert')
+    expect(loadOpenRequests()).toEqual([newer])
+    expect(localStorage.getItem('gh-myreceipts.preferences.v1')).toBeNull()
+  })
+
+  test('does not overwrite settings changed in another tab during import', () => {
+    const snapshot = captureBackupStorage()
+    const newer = { ...createDefaultPreferences(), applicantName: 'Neue Vorgabe' }
+    savePreferences(newer)
+    expect(() => persistImportedBackup([createOpenRequest()], createDefaultPreferences(), snapshot))
+      .toThrow('zwischenzeitlich geändert')
+    expect(loadPreferences()).toEqual(newer)
+    expect(localStorage.getItem('gh-myreceipts.open-requests.v1')).toBeNull()
+  })
+})

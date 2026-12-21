@@ -34,7 +34,7 @@ The user interacts with the PWA on their device. GitHub Pages serves the applica
 
 The app must not send requests, IBANs, or signatures to GitHub Pages or another service. Serving the app still involves ordinary network connections to the hosting provider. Printing necessarily transfers the document to the selected printer.
 
-The user can choose a JPG signature for a local copy. The planned backup feature exports and imports a local file; signature inclusion is optional. The app must warn that backups contain sensitive personal data and that the operating system or a cloud-synchronized destination can copy an exported file beyond the device. The app cannot guarantee the behavior of external synchronization.
+The planned signature feature will store a local JPG copy. The local backup exports and imports requests and preferences as a JSON file; optional signature inclusion follows signature support. The app warns that backups contain sensitive personal data and that the operating system or a cloud-synchronized destination can copy an exported file beyond the device. The app cannot guarantee the behavior of external synchronization.
 
 ## 4. Proposed building blocks
 
@@ -66,7 +66,9 @@ The user enters one reimbursement request and one receipt in German and generate
 
 ### Preferences and backup
 
-Settings can provide applicant details and other defaults. When a setting changes, the user chooses which open requests receive the change; submitted requests are not changed. Backup export includes settings and requests and offers optional inclusion of the locally stored signature.
+Settings can provide applicant details and other defaults. When a setting changes, the user chooses which open requests receive the change; submitted requests are not changed. Backup export currently includes settings and open requests; optional signature inclusion is planned.
+
+Imports validate a versioned JSON format and stage changes before writing. Existing settings remain unless unreadable settings are explicitly replaced. A request conflicting by ID or billing office can be skipped, replaced, or merged after user confirmation; merging retains existing fields and receipt IDs. Merged requests may temporarily exceed ten receipts, but PDF generation remains blocked until they are reduced. A request conflicting with multiple existing requests aborts the import. Storage snapshots detect intervening changes, and failed saves trigger rollback attempts with explicit failure reporting.
 
 ## 6. Decisions and risks
 
@@ -80,7 +82,7 @@ Settings can provide applicant details and other defaults. When a setting change
 - **PDF acceptance:** the first milestone requires field-exact placement on the supplied form, not only readable generated content.
 - **PDF delivery:** the first milestone downloads the PDF directly and does not open a print dialog; printing remains a later user action.
 - **PDF library:** pdf-lib is selected. The npm package is MIT-licensed, has a smaller unpacked package footprint than jsPDF, and directly loads the existing template for field-exact browser-based overlay. jsPDF would require additional template integration.
-- **Backup import:** imports merge with existing data, and existing settings and requests take precedence.
+- **Backup import:** existing settings take precedence. The user resolves request conflicts by skipping, replacing, or merging; existing fields and matching receipt IDs take precedence during a merge.
 - **Duplicate receipts:** duplicate receipt numbers produce a warning but do not block submission.
 - **Deleted receipts:** deleting a receipt leaves numbering gaps; renumbering is explicit and manual.
 - **Submitted output:** submitted-request data and generated PDF output are preserved unchanged when settings change.

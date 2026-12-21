@@ -19,6 +19,17 @@ export type OpenRequest = {
 
 const STORAGE_KEY = 'gh-myreceipts.open-requests.v1'
 
+export const billingOffices = [
+  'GH AA',
+  'GH DON',
+  'GH FLB',
+  'GH GD',
+  'GH NÖ',
+  'GH SHA',
+  'GH WÜ',
+  'GH Zentrale',
+] as const
+
 function createId(prefix: string): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
     return `${prefix}-${crypto.randomUUID()}`
@@ -39,21 +50,74 @@ export function createOpenRequest(): OpenRequest {
   }
 }
 
+function record(value: unknown, allowedKeys: readonly string[]): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Invalid request data')
+  }
+  if (Object.keys(value).some((key) => !allowedKeys.includes(key))) {
+    throw new Error('Invalid request data')
+  }
+  return value as Record<string, unknown>
+}
+
+function text(value: unknown): string {
+  if (typeof value !== 'string') throw new Error('Invalid request data')
+  return value
+}
+
+export function parseOpenRequests(value: unknown): OpenRequest[] {
+  if (!Array.isArray(value)) throw new Error('Invalid request data')
+  const requestIds = new Set<string>()
+  return value.map((item: unknown): OpenRequest => {
+    const request = record(item, [
+      'id', 'applicantName', 'email', 'iban', 'donationWaiver', 'billingOffice', 'status', 'receipts',
+    ])
+    const id = text(request.id)
+    const office = text(request.billingOffice)
+    if (!id || requestIds.has(id) || request.status !== 'open'
+      || (office && !billingOffices.some((candidate) => candidate === office))
+      || typeof request.donationWaiver !== 'boolean'
+      || !Array.isArray(request.receipts)) {
+      throw new Error('Invalid request data')
+    }
+    requestIds.add(id)
+    const receiptIds = new Set<string>()
+    const receipts = request.receipts.map((item: unknown) => {
+      const receipt = record(item, ['id', 'number', 'date', 'description', 'amount'])
+      const receiptId = text(receipt.id)
+      if (!receiptId || receiptIds.has(receiptId)) throw new Error('Invalid receipt data')
+      receiptIds.add(receiptId)
+      return {
+        id: receiptId,
+        number: text(receipt.number),
+        date: text(receipt.date),
+        description: text(receipt.description),
+        amount: text(receipt.amount),
+      }
+    })
+    return {
+      id,
+      applicantName: text(request.applicantName),
+      email: text(request.email),
+      iban: text(request.iban),
+      donationWaiver: request.donationWaiver,
+      billingOffice: office,
+      status: 'open',
+      receipts,
+    }
+  })
+}
+
 export function loadOpenRequests(): OpenRequest[] {
-  const serialized = localStorage.getItem(STORAGE_KEY)
-  if (!serialized) {
+  const serialized = getStoredRequestsSnapshot()
+  if (serialized === null) {
     return []
   }
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(serialized)
-  } catch {
-    return []
-  }
-  if (!Array.isArray(parsed)) {
-    return []
-  }
-  return parsed as OpenRequest[]
+  return parseOpenRequests(JSON.parse(serialized))
+}
+
+export function getStoredRequestsSnapshot(): string | null {
+  return localStorage.getItem(STORAGE_KEY)
 }
 
 export function saveOpenRequests(requests: OpenRequest[]): void {
