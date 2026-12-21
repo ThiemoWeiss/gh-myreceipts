@@ -32,7 +32,7 @@ Help Gospelhouse users prepare an expense reimbursement request in the prescribe
 
 Deliver a German-language interface that captures one reimbursement request and one receipt and generates a PDF resembling the supplied form.
 
-Status: implemented for automated verification; representative manual print verification is pending.
+Status: implemented for automated verification; field-exact representative manual print verification is pending.
 
 Acceptance:
 - The form captures the details needed for a reimbursement request and one receipt, including the selected billing office.
@@ -81,11 +81,11 @@ The milestones are a proposed ordering, not a commitment to implement each as on
 
 ## Questions to resolve before the affected work
 
-- Which PDF library and minimum browser versions should be used?
-- How should backup import handle conflicts with existing settings and requests?
-- What should happen if receipt numbers are duplicated or a numbered receipt is deleted?
-- How should PDF regeneration preserve the appearance and data of a submitted request after settings change?
-- What precise local-access and storage safeguards are appropriate for the selected browsers?
-- Who will test on iPhone and iPad, and which versions can be supported after testing?
+- **PDF library:** keep the comparison open until pdf-lib, jsPDF, and alternatives are assessed for field-exact overlay on the existing template, browser compatibility, maintenance, licensing, and automated PDF verification. The current implementation uses pdf-lib provisionally.
+- **Minimum browser versions:** test Chrome and Firefox on Android 17 first. iPhone and iPad remain untested until practical device testing is available; no Apple tester is assigned yet.
+- **Backup import:** merge existing and imported data; existing settings and requests take precedence.
+- **Receipt numbering:** warn for duplicate receipt numbers but allow submission. A deleted receipt does not trigger automatic renumbering; renumbering is a separate manual action.
+- **Submitted request PDF:** freeze submitted-request data and PDF output as-is. Configuration changes must not change them.
+- **Local storage safeguards:** warn when browser data may be deleted or lost, and warn that export files contain personal data. Do not provide automatic export to cloud destinations.
 
 Revisit priorities after each usable increment. More than ten receipts, receipt OCR, and a secure digital submission process are future topics, not commitments for the initial version.

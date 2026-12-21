@@ -77,11 +77,18 @@ Settings can provide applicant details and other defaults. When a setting change
 - **Public code:** test fixtures and logs must not contain real personal data or secrets. Do not introduce analytics or other data transfers that conflict with the privacy requirement.
 - **Apple compatibility:** iPhone and iPad support remains unverified until practical device tests are available.
 - **Digital processing:** legal and financial requirements for future electronic submission require separate investigation before that feature is designed.
+- **PDF acceptance:** the first milestone requires field-exact placement on the supplied form, not only readable generated content.
+- **PDF delivery:** the first milestone downloads the PDF directly and does not open a print dialog; printing remains a later user action.
+- **PDF library:** pdf-lib is provisionally used. The library decision remains open until the comparison criteria of template overlay, Android/iPhone browser compatibility, maintenance, licensing, and automated PDF verification are evaluated.
+- **Backup import:** imports merge with existing data, and existing settings and requests take precedence.
+- **Duplicate receipts:** duplicate receipt numbers produce a warning but do not block submission.
+- **Deleted receipts:** deleting a receipt leaves numbering gaps; renumbering is explicit and manual.
+- **Submitted output:** submitted-request data and generated PDF output are preserved unchanged when settings change.
+- **Browser storage:** the UI warns about browser data loss and export contents containing personal data.
 
 ## 7. Open decisions
 
-- Select a PDF library after comparing it against the agreed requirements.
-- Define minimum supported browser versions and a practical browser/device test matrix.
-- Define import-conflict handling, receipt-number conflict behavior, and preservation of submitted-request output when settings change.
-- Define the controls and testing approach for local data access and export warnings.
-- Determine the exact visual acceptance criteria for the PDF with the form owner.
+- Complete the PDF-library comparison against the agreed criteria.
+- Confirm the Chrome and Firefox test matrix on Android 17.
+- Assign an iPhone/iPad tester and supported versions when devices are available.
+- Define the detailed controls and testing approach for local data access and export warnings.
