@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createReimbursementPdf } from './pdf'
+import { BackupSection } from './BackupSection'
 import type { ReimbursementData } from './pdf'
 import {
   addReceipt,
+  billingOffices,
   calculateReceiptTotal,
   createOpenRequest,
   formatReceiptAmount,
-  loadOpenRequests,
+  getStoredRequestsSnapshot,
+  parseOpenRequests,
   removeReceipt,
   saveOpenRequests,
   updateReceipt,
@@ -21,17 +24,6 @@ import {
 } from './preferencesStore'
 import type { Preferences } from './preferencesStore'
 import './App.css'
-
-const billingOffices = [
-  'GH AA',
-  'GH DON',
-  'GH FLB',
-  'GH GD',
-  'GH NÖ',
-  'GH SHA',
-  'GH WÜ',
-  'GH Zentrale',
-] as const
 
 function createRequestWithPreferences(requests: OpenRequest[], preferences: Preferences): OpenRequest {
   const request = createOpenRequest()
@@ -53,12 +45,32 @@ function readPreferences() {
   }
 }
 
+function readRequests() {
+  try {
+    const snapshot = getStoredRequestsSnapshot()
+    return {
+      value: snapshot === null ? [] : parseOpenRequests(JSON.parse(snapshot)),
+      snapshot,
+      error: '',
+    }
+  } catch {
+    return {
+      value: [],
+      snapshot: null,
+      error: 'Die gespeicherten Anträge konnten nicht gelesen werden. Sie wurden nicht überschrieben.',
+    }
+  }
+}
+
 export default function App() {
   const [initialPreferences] = useState(readPreferences)
   const [preferences, setPreferences] = useState(initialPreferences.value)
   const [preferencesError, setPreferencesError] = useState(initialPreferences.error)
+  const [initialRequests] = useState(readRequests)
+  const [requestsError, setRequestsError] = useState(initialRequests.error)
+  const [requestSaveError, setRequestSaveError] = useState('')
   const [requests, setRequests] = useState<OpenRequest[]>(() => {
-    const stored = loadOpenRequests()
+    const stored = initialRequests.value
     if (stored.length > 0) {
       return stored
     }
@@ -74,8 +86,25 @@ export default function App() {
   const [applicantDetailsOpen, setApplicantDetailsOpen] = useState(true)
   const [expandedReceiptId, setExpandedReceiptId] = useState<string | null>(null)
   const [adoptionIds, setAdoptionIds] = useState<string[]>([])
+  const [backupActive, setBackupActive] = useState(false)
   const previewUrlsRef = useRef(previewUrls)
   const previewRevisions = useRef<Record<string, number>>({})
+  const skipNextRequestSave = useRef(false)
+  const requestStorageSnapshot = useRef(initialRequests.snapshot)
+
+  const persistRequests = (updated: OpenRequest[]) => {
+    try {
+      if (getStoredRequestsSnapshot() !== requestStorageSnapshot.current) {
+        setRequestSaveError('Die Anträge wurden zwischenzeitlich geändert und nicht gespeichert. Sichere deine Änderungen vor dem erneuten Laden als Datei.')
+        return
+      }
+      saveOpenRequests(updated)
+      requestStorageSnapshot.current = JSON.stringify(updated)
+      setRequestSaveError('')
+    } catch {
+      setRequestSaveError('Die Anträge konnten nicht gespeichert werden. Sichere deine Änderungen vor dem erneuten Laden als Datei.')
+    }
+  }
 
   useEffect(() => {
     previewUrlsRef.current = previewUrls
@@ -100,8 +129,13 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    saveOpenRequests(requests)
-  }, [requests])
+    if (requestsError) return
+    if (skipNextRequestSave.current) {
+      skipNextRequestSave.current = false
+      return
+    }
+    persistRequests(requests)
+  }, [requests, requestsError])
 
   useEffect(() => {
     const handleNavigation = () => setConfigurationOpen(window.location.hash === '#konfiguration')
@@ -209,6 +243,26 @@ export default function App() {
     setNotice(conflict ? officeConflictNotice : '')
   }
 
+  const completeBackupImport = (updated: OpenRequest[], importedPreferences?: Preferences) => {
+    for (const request of requests) {
+      if (!updated.includes(request)) invalidatePreview(request.id)
+    }
+    skipNextRequestSave.current = true
+    requestStorageSnapshot.current = JSON.stringify(updated)
+    setRequests(updated)
+    setRequestsError('')
+    setRequestSaveError('')
+    if (!updated.some((request) => request.id === activeRequestId)) {
+      setActiveRequestId(updated[0].id)
+    }
+    setExpandedReceiptId(null)
+    setAdoptionIds([])
+    if (importedPreferences) {
+      setPreferences(importedPreferences)
+      setPreferencesError('')
+    }
+  }
+
   const addActiveReceipt = () => {
     try {
       const updatedRequest = addReceipt(activeRequest, {
@@ -256,6 +310,10 @@ export default function App() {
     event.preventDefault()
     setError('')
 
+    if (activeRequest.receipts.length > 10) {
+      setError('Für die PDF-Erzeugung sind höchstens zehn Belege erlaubt. Bitte entferne überzählige Belege.')
+      return
+    }
     const missingFields: string[] = []
     if (!activeRequest.applicantName.trim()) {
       missingFields.push('Name und Vorname sind erforderlich.')
@@ -316,14 +374,21 @@ export default function App() {
     <main>
       <h1>GH MyReceipts</h1>
       {preferencesError && <p role="alert">{preferencesError}</p>}
+      {requestsError && <p role="alert">{requestsError}</p>}
+      {requestSaveError && (
+        <div role="alert">
+          <p>{requestSaveError}</p>
+          <button type="button" onClick={() => persistRequests(requests)}>Anträge erneut speichern</button>
+        </div>
+      )}
       {notice && <p role="status">{notice}</p>}
       {configurationOpen ? (
         <section className="configuration">
-          <button type="button" onClick={closeConfiguration}>
+          <button type="button" onClick={closeConfiguration} disabled={backupActive}>
             <span aria-hidden="true">← </span>Zurück zum Antrag
           </button>
           <h2>Konfiguration und Vorgaben</h2>
-          <fieldset className="configuration-fields" disabled={Boolean(preferencesError)}>
+          <fieldset className="configuration-fields" disabled={Boolean(preferencesError) || backupActive || Boolean(requestsError)}>
           <label>
             Vorgabe Name, Vorname
             <input
@@ -382,7 +447,21 @@ export default function App() {
           </fieldset>
           <button type="button" onClick={applyPreferences}>Vorgaben übernehmen</button>
           </fieldset>
+          <BackupSection
+            requests={requests}
+            preferences={preferences}
+            requestsError={Boolean(requestsError)}
+            requestsSaveError={Boolean(requestSaveError)}
+            preferencesError={Boolean(preferencesError)}
+            onBusyChange={setBackupActive}
+            onImported={completeBackupImport}
+            onPreferencesUncertain={() => setPreferencesError(
+              'Die Vorgaben müssen neu geladen werden. Öffne die Konfiguration erneut, bevor du sie änderst.',
+            )}
+          />
         </section>
+      ) : requestsError ? (
+        <button type="button" onClick={openConfiguration}>Konfiguration</button>
       ) : (
       <>
       <aside>

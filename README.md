@@ -25,6 +25,18 @@ Neue Anträge erhalten die gespeicherten Vorgaben automatisch. Ist die vorgegebe
 
 Wenn gespeicherte Vorgaben nicht gelesen oder Änderungen nicht gespeichert werden können, erscheint eine Warnung und die Bearbeitung der Vorgaben wird gesperrt. Ungültige gespeicherte Vorgaben werden nicht überschrieben.
 
+### Datensicherung
+
+Unter „Konfiguration“ → „Datensicherung“ kannst du Anträge und Vorgaben als JSON-Datei exportieren und eine solche Datei wieder importieren. Die Datei enthält persönliche Daten und IBANs **unverschlüsselt**. Wähle den Speicherort sorgfältig: Das Betriebssystem oder eine Cloud-Synchronisierung kann die Datei auf andere Geräte oder Server kopieren. Browserdaten können gelöscht werden oder verloren gehen; eine Sicherung garantiert keine dauerhafte Aufbewahrung.
+
+Beim Import bleiben vorhandene Vorgaben unverändert. Neue Anträge werden ergänzt. Trifft ein gesicherter Antrag auf dieselbe Antrags-ID oder Abrechnungsstelle, kannst du ihn auslassen, den vorhandenen Antrag ersetzen oder beide zusammenführen. Beim Zusammenführen bleiben die vorhandenen Antragsdaten und Belege mit gleicher ID erhalten; andere Belege werden ergänzt. Die Entscheidungen werden erst nach Abschluss aller Konflikte gespeichert. Ein Import kann vorher abgebrochen werden.
+
+Enthält ein zusammengeführter Antrag mehr als zehn Belege, entferne überzählige Belege, bevor du ein PDF erzeugst. Weitere Belege können erst unterhalb der Grenze hinzugefügt werden. Steht ein importierter Antrag mit mehreren vorhandenen Anträgen gleichzeitig in Konflikt, wird der Import abgebrochen; löse die Konflikte vor einem erneuten Versuch auf.
+
+Kann die App lokale Anträge oder Vorgaben nicht lesen, bleiben die ursprünglichen Daten erhalten. Beim Import kannst du ausdrücklich entscheiden, ob sie durch die Sicherung ersetzt werden sollen. Falls Änderungen nicht gespeichert werden können, warnt die App; du kannst die aktuellen Anträge exportieren. Der Import ist bis zum erfolgreichen Speichern gesperrt. Bearbeite Daten während eines Imports nicht in anderen Tabs.
+
+Eine Unterschrift wird noch nicht unterstützt und ist deshalb nicht Bestandteil der Sicherung. iPhone und iPad sind bisher nicht auf Geräten getestet.
+
 
 ## Development
 
