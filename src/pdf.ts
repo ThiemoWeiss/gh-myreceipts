@@ -71,7 +71,10 @@ export async function createReimbursementPdf(
   )
 
   const formatAmount = (amount: string): string => {
-    const normalized = amount.trim().replace(',', '.')
+    const trimmed = amount.trim()
+    const normalized = trimmed.includes(',')
+      ? trimmed.replace(/\./g, '').replace(',', '.')
+      : trimmed
     const parsed = Number(normalized)
     if (!Number.isFinite(parsed)) {
       return `${amount} €`
@@ -176,11 +179,15 @@ export async function createReimbursementPdf(
     })
   })
 
-  const total = receipts.reduce((sum, receipt) => {
-    const normalized = receipt.amount.trim().replace(',', '.')
+  const totalCents = receipts.reduce((sum, receipt) => {
+    const trimmed = receipt.amount.trim()
+    const normalized = trimmed.includes(',')
+      ? trimmed.replace(/\./g, '').replace(',', '.')
+      : trimmed
     const amount = Number(normalized)
-    return sum + (Number.isFinite(amount) ? amount : 0)
+    return sum + (Number.isFinite(amount) ? Math.round(amount * 100) : 0)
   }, 0)
+  const total = totalCents / 100
   const formattedTotal = formatAmount(String(total))
   const totalWidth = dataFont.widthOfTextAtSize(
     formattedTotal,

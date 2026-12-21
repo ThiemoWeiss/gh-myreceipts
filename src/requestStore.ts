@@ -90,15 +90,25 @@ export function removeReceipt(request: OpenRequest, receiptId: string): OpenRequ
 }
 
 export function calculateReceiptTotal(receipts: Receipt[]): number {
-  return receipts.reduce((total, receipt) => {
-    const normalized = receipt.amount.trim().replace(',', '.')
+  const totalCents = receipts.reduce((total, receipt) => {
+    const trimmed = receipt.amount.trim()
+    const normalized = trimmed.includes(',')
+      ? trimmed.replace(/\./g, '').replace(',', '.')
+      : trimmed
     const amount = Number(normalized)
-    return Number.isFinite(amount) ? total + amount : total
+    if (!Number.isFinite(amount)) {
+      return total
+    }
+    return total + Math.round(amount * 100)
   }, 0)
+  return totalCents / 100
 }
 
 export function formatReceiptAmount(amount: string): string {
-  const normalized = amount.trim().replace(',', '.')
+  const trimmed = amount.trim()
+  const normalized = trimmed.includes(',')
+    ? trimmed.replace(/\./g, '').replace(',', '.')
+    : trimmed
   if (!normalized) {
     return '0,00'
   }

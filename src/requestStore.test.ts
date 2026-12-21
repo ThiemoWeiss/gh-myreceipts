@@ -34,6 +34,29 @@ describe('open request storage', () => {
     }
     expect(calculateReceiptTotal(request.receipts)).toBe(10)
   })
+  test('sums formatted German amounts exactly in cents', () => {
+    let request = createOpenRequest()
+    for (const amount of [
+      '12,00',
+      '3,77',
+      '1.234,66',
+      '9,00',
+      '555,00',
+      '56.789,00',
+      '98,00',
+      '97,00',
+      '9,00',
+      '9,00',
+    ]) {
+      request = addReceipt(request, {
+        number: '1',
+        date: '21.12.2026',
+        description: 'Betrag',
+        amount,
+      })
+    }
+    expect(calculateReceiptTotal(request.receipts).toFixed(2)).toBe('58816.43')
+  })
   test('creates an open request with an empty receipt list', () => {
     const request = createOpenRequest()
     expect(request.status).toBe('open')
