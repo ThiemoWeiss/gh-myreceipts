@@ -20,14 +20,14 @@ export const reimbursementDataPositions = {
 } as const
 
 export const billingOfficePositions: Record<string, { x: number; y: number }> = {
-  'GH AA': { x: 431, y: 665 },
-  'GH DON': { x: 431, y: 644 },
-  'GH FLB': { x: 431, y: 622 },
-  'GH GD': { x: 431, y: 601 },
-  'GH NÖ': { x: 531, y: 663 },
-  'GH SHA': { x: 531, y: 640 },
-  'GH WÜ': { x: 531, y: 621 },
-  'GH Zentrale': { x: 531, y: 599 },
+  'GH AA': { x: 438, y: 664 },
+  'GH DON': { x: 438, y: 642 },
+  'GH FLB': { x: 438, y: 623 },
+  'GH GD': { x: 438, y: 604 },
+  'GH NÖ': { x: 538, y: 664 },
+  'GH SHA': { x: 538, y: 642 },
+  'GH WÜ': { x: 538, y: 623 },
+  'GH Zentrale': { x: 538, y: 604 },
 }
 
 export type ReimbursementData = {

@@ -30,8 +30,9 @@ describe('createReimbursementPdf', () => {
   })
 
   test('places billing-office marks in the office checkboxes', () => {
-    expect(billingOfficePositions['GH FLB']).toEqual({ x: 431, y: 622 })
-    expect(billingOfficePositions['GH Zentrale']).toEqual({ x: 531, y: 599 })
+    expect(billingOfficePositions['GH AA']).toEqual({ x: 438, y: 664 })
+    expect(billingOfficePositions['GH FLB']).toEqual({ x: 438, y: 623 })
+    expect(billingOfficePositions['GH Zentrale']).toEqual({ x: 538, y: 604 })
   })
 
   test('creates an A4 PDF from synthetic reimbursement data', async () => {
