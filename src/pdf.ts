@@ -19,6 +19,13 @@ export const reimbursementDataPositions = {
   total: { x: 498, y: 289 },
 } as const
 
+export const reimbursementReceiptPositions = Array.from({ length: 10 }, (_, index) => ({
+  number: { x: 72, y: 483 - index * 19 },
+  date: { x: 137, y: 483 - index * 19 },
+  description: { x: 290, y: 483 - index * 19 },
+  amount: { x: 498, y: 483 - index * 19 },
+}))
+
 export const billingOfficePositions: Record<string, { x: number; y: number }> = {
   'GH AA': { x: 438, y: 664 },
   'GH DON': { x: 438, y: 642 },
@@ -36,10 +43,16 @@ export type ReimbursementData = {
   iban: string
   donationWaiver: boolean
   billingOffice: string
-  receiptNumber: string
-  receiptDate: string
-  receiptDescription: string
-  receiptAmount: string
+  receipts: Array<{
+    number: string
+    date: string
+    description: string
+    amount: string
+  }>
+  receiptNumber?: string
+  receiptDate?: string
+  receiptDescription?: string
+  receiptAmount?: string
 }
 
 export async function createReimbursementPdf(
@@ -98,35 +111,55 @@ export async function createReimbursementPdf(
     })
   }
 
-  page.drawText(data.receiptNumber, {
-    x: reimbursementDataPositions.receipt.number.x,
-    y: reimbursementDataPositions.receipt.number.y,
-    size: reimbursementDataStyle.size,
-    font: dataFont,
-    color: dataInk,
+  const receipts = data.receipts ?? (
+    data.receiptNumber !== undefined
+      ? [{
+          number: data.receiptNumber,
+          date: data.receiptDate ?? '',
+          description: data.receiptDescription ?? '',
+          amount: data.receiptAmount ?? '',
+        }]
+      : []
+  )
+
+  receipts.slice(0, 10).forEach((receipt, index) => {
+    const position = reimbursementReceiptPositions[index]
+    page.drawText(receipt.number, {
+      x: position.number.x,
+      y: position.number.y,
+      size: reimbursementDataStyle.size,
+      font: dataFont,
+      color: dataInk,
+    })
+    page.drawText(receipt.date, {
+      x: position.date.x,
+      y: position.date.y,
+      size: reimbursementDataStyle.size,
+      font: dataFont,
+      color: dataInk,
+    })
+    page.drawText(receipt.description, {
+      x: position.description.x,
+      y: position.description.y,
+      size: reimbursementDataStyle.size,
+      font: dataFont,
+      color: dataInk,
+    })
+    page.drawText(`${receipt.amount} €`, {
+      x: position.amount.x,
+      y: position.amount.y,
+      size: reimbursementDataStyle.size,
+      font: dataFont,
+      color: dataInk,
+    })
   })
-  page.drawText(data.receiptDate, {
-    x: reimbursementDataPositions.receipt.date.x,
-    y: reimbursementDataPositions.receipt.date.y,
-    size: reimbursementDataStyle.size,
-    font: dataFont,
-    color: dataInk,
-  })
-  page.drawText(data.receiptDescription, {
-    x: reimbursementDataPositions.receipt.description.x,
-    y: reimbursementDataPositions.receipt.description.y,
-    size: reimbursementDataStyle.size,
-    font: dataFont,
-    color: dataInk,
-  })
-  page.drawText(`${data.receiptAmount} €`, {
-    x: reimbursementDataPositions.receipt.amount.x,
-    y: reimbursementDataPositions.receipt.amount.y,
-    size: reimbursementDataStyle.size,
-    font: dataFont,
-    color: dataInk,
-  })
-  page.drawText(`${data.receiptAmount} €`, {
+
+  const total = receipts.reduce((sum, receipt) => {
+    const normalized = receipt.amount.trim().replace(',', '.')
+    const amount = Number(normalized)
+    return sum + (Number.isFinite(amount) ? amount : 0)
+  }, 0)
+  page.drawText(`${total.toFixed(2).replace('.', ',')} €`, {
     x: reimbursementDataPositions.total.x,
     y: reimbursementDataPositions.total.y,
     size: reimbursementDataStyle.size,

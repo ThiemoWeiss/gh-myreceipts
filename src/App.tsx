@@ -143,17 +143,18 @@ export default function App() {
       if (!response.ok) {
         throw new Error(`Vorlage konnte nicht geladen werden (${response.status}).`)
       }
-      const firstReceipt = activeRequest.receipts[0]
       const pdfData: ReimbursementData = {
         applicantName: activeRequest.applicantName,
         email: activeRequest.email,
         iban: activeRequest.iban,
         donationWaiver: activeRequest.donationWaiver,
         billingOffice: activeRequest.billingOffice,
-        receiptNumber: firstReceipt.number,
-        receiptDate: firstReceipt.date,
-        receiptDescription: firstReceipt.description,
-        receiptAmount: firstReceipt.amount,
+        receipts: activeRequest.receipts.map((receipt) => ({
+          number: receipt.number,
+          date: receipt.date,
+          description: receipt.description,
+          amount: receipt.amount,
+        })),
       }
       const pdf = await createReimbursementPdf(
         new Uint8Array(await response.arrayBuffer()),

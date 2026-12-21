@@ -5,11 +5,19 @@ import { describe, expect, test } from 'vitest'
 import {
   billingOfficePositions,
   createReimbursementPdf,
+  reimbursementReceiptPositions,
   reimbursementDataPositions,
   reimbursementDataStyle,
 } from './pdf'
 
 describe('createReimbursementPdf', () => {
+  test('provides ten positions for all receipt table rows', () => {
+    expect(reimbursementReceiptPositions).toHaveLength(10)
+    expect(reimbursementReceiptPositions[1].number).toEqual({
+      x: 72,
+      y: 464,
+    })
+  })
   test('uses larger bold dark-blue styling for reimbursement data', () => {
     expect(reimbursementDataStyle.size).toBeGreaterThanOrEqual(12)
     expect(reimbursementDataStyle.font).toBe('Helvetica-Bold')
@@ -46,10 +54,17 @@ describe('createReimbursementPdf', () => {
       iban: 'DE02123456789012345678',
       donationWaiver: false,
       billingOffice: 'GH FLB',
-      receiptNumber: '1',
-      receiptDate: '21.12.2026',
-      receiptDescription: 'Testmaterial',
-      receiptAmount: '12,34',
+      receipts: [{
+        number: '1',
+        date: '21.12.2026',
+        description: 'Testmaterial',
+        amount: '12,34',
+      }, {
+        number: '2',
+        date: '20.12.2026',
+        description: 'Fahrtkosten',
+        amount: '-2,34',
+      }],
     })
 
     expect(result).toBeInstanceOf(Uint8Array)
