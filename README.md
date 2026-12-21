@@ -2,26 +2,29 @@
 
 An application for preparing Gospelhouse expense reimbursement requests.
 
-## German usage
+## Bedienung
 
-The first milestone provides a German form for one reimbursement request and one receipt:
+1. Wähle eine Abrechnungsstelle und gib Name, Vorname und gegebenenfalls E-Mail und IBAN ein.
+2. Klappe die Antragsdaten bei Bedarf über „Antragsdaten“ ein oder aus.
+3. Füge bis zu zehn Belege hinzu und gib jeweils Belegnummer, Datum, Beschreibung und Betrag ein.
+4. Wähle „PDF erzeugen“, um eine Vorschau und einen Download des PDFs zu erhalten.
 
-1. Enter the applicant name, email address, and IBAN unless you waive reimbursement.
-2. Select exactly one billing office.
-3. Enter the receipt number, date, description, and amount.
-4. Select "PDF erzeugen" to download a PDF based on the supplied Gospelhouse form.
+Das obere Feld „Belegnummer“ und die Felder ab „Zahlungsfreigabe“ bleiben im PDF unausgefüllt.
 
-The PDF leaves the upper "Belegnummer" field and all payment approval fields unfilled.
+### Offene Anträge und Belege
 
-## Open requests
+Offene Anträge werden lokal im Browser gespeichert. Mit „Neuen Antrag erstellen“ kannst du weitere Anträge anlegen und über die Liste zwischen ihnen wechseln.
 
-The application stores open requests locally in the browser:
+Ein neuer Beleg öffnet sich zur Eingabe. Änderungen werden automatisch gespeichert. Tippe auf die Belegzeile, um die Eingabe ein- oder auszuklappen. Beim Öffnen eines anderen Belegs klappt die Eingabe ebenfalls zu. Das Papierkorbsymbol löscht den jeweiligen Beleg. Der Gesamtbetrag wird automatisch berechnet.
 
-1. Use "Neuen Antrag erstellen" to add another open request.
-2. Switch between open requests in the request list.
-3. Use "Beleg hinzufügen" to add up to ten receipts.
-4. Edit receipt fields directly or remove a receipt with "Beleg löschen".
-5. The total is calculated automatically and shown with two decimal places.
+### Konfiguration
+
+Über „Konfiguration“ gelangst du auf eine eigene Seite. Dort werden Vorgaben für Name, E-Mail, IBAN, Spendenverzicht und Abrechnungsstelle lokal gespeichert. Wähle offene Anträge aus und übernimm die Vorgaben mit „Vorgaben übernehmen“. Mit „Zurück zum Antrag“ kehrst du zum Formular zurück.
+
+Neue Anträge erhalten die gespeicherten Vorgaben automatisch. Ist die vorgegebene Abrechnungsstelle bereits einem anderen offenen Antrag zugeordnet, bleibt sie beim neuen Antrag oder bei der Übernahme in einen anderen Antrag leer; die übrigen Vorgaben werden übernommen. Wähle dann eine freie Abrechnungsstelle. Nach der Übernahme musst du eine zuvor erzeugte PDF-Vorschau erneut erzeugen.
+
+Wenn gespeicherte Vorgaben nicht gelesen oder Änderungen nicht gespeichert werden können, erscheint eine Warnung und die Bearbeitung der Vorgaben wird gesperrt. Ungültige gespeicherte Vorgaben werden nicht überschrieben.
+
 
 ## Development
 

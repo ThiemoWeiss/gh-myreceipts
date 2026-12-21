@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-21
+
+### Added
+- Local applicant preferences for name, email, IBAN, donation waiver, and billing office
+- Selection of open requests that receive preference changes
+- Separate configuration view and collapsible applicant details
+- Compact, expandable receipt entries with an icon-only delete button
+
+### Fixed
+- Apply saved preferences to new requests without assigning a billing office twice
+- Discard outdated PDF previews when request data or preferences change
+- Report unreadable or unsavable preferences without silently overwriting them
+
 ## [0.2.0] - 2026-12-21
 
 ### Added
