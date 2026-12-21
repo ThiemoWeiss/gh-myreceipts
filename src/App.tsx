@@ -152,8 +152,15 @@ export default function App() {
     event.preventDefault()
     setError('')
 
-    if (!activeRequest.applicantName.trim() || !activeRequest.billingOffice) {
-      setError('Name und Abrechnungsstelle sind erforderlich.')
+    const missingFields: string[] = []
+    if (!activeRequest.applicantName.trim()) {
+      missingFields.push('Name und Vorname sind erforderlich.')
+    }
+    if (!activeRequest.billingOffice) {
+      missingFields.push('Abrechnungsstelle ist erforderlich.')
+    }
+    if (missingFields.length > 0) {
+      setError(missingFields.join(' '))
       return
     }
     if (activeRequest.receipts.length === 0
@@ -217,7 +224,7 @@ export default function App() {
         <button type="button" onClick={createRequest}>Neuen Antrag erstellen</button>
         <button type="button" onClick={deleteRequest}>Antrag löschen</button>
       </aside>
-      <form onSubmit={submit}>
+      <form onSubmit={submit} noValidate>
         <label>
           Abrechnungsstelle
           <select

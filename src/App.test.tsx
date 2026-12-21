@@ -82,6 +82,44 @@ test('does not offer an office already used by another open request', () => {
   expect(Array.from(officeSelect.options).some((option) => option.value === 'GH FLB')).toBe(false)
 })
 
+test('reports missing applicant name separately', () => {
+  cleanup()
+  render(<App />)
+  fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH FLB' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
+  fireEvent.change(screen.getByLabelText('Belegnummer'), { target: { value: '1' } })
+  fireEvent.change(screen.getByLabelText('Datum'), { target: { value: '21.12.2026' } })
+  fireEvent.change(screen.getByLabelText('Beschreibung'), { target: { value: 'Testmaterial' } })
+  fireEvent.change(screen.getByLabelText('Betrag'), { target: { value: '12,34' } })
+  fireEvent.change(screen.getByLabelText('IBAN'), { target: { value: 'DE02123456789012345678' } })
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+  expect(screen.getByRole('alert').textContent).toBe('Name und Vorname sind erforderlich.')
+})
+
+test('reports missing billing office separately', () => {
+  cleanup()
+  render(<App />)
+  fireEvent.change(screen.getByLabelText('Name, Vorname'), { target: { value: 'Erika Muster' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
+  fireEvent.change(screen.getByLabelText('Belegnummer'), { target: { value: '1' } })
+  fireEvent.change(screen.getByLabelText('Datum'), { target: { value: '21.12.2026' } })
+  fireEvent.change(screen.getByLabelText('Beschreibung'), { target: { value: 'Testmaterial' } })
+  fireEvent.change(screen.getByLabelText('Betrag'), { target: { value: '12,34' } })
+  fireEvent.change(screen.getByLabelText('IBAN'), { target: { value: 'DE02123456789012345678' } })
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+  expect(screen.getByRole('alert').textContent).toBe('Abrechnungsstelle ist erforderlich.')
+})
+
+test('reports missing name and billing office separately in one attempt', () => {
+  cleanup()
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+  expect(screen.getByRole('alert').textContent).toBe(
+    'Name und Vorname sind erforderlich. Abrechnungsstelle ist erforderlich.',
+  )
+})
+
 test('switches the PDF preview with the selected open request', async () => {
   cleanup()
   render(<App />)
