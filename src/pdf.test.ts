@@ -5,12 +5,16 @@ import { describe, expect, test } from 'vitest'
 import {
   billingOfficePositions,
   createReimbursementPdf,
+  donationWaiverPosition,
   reimbursementReceiptPositions,
   reimbursementDataPositions,
   reimbursementDataStyle,
 } from './pdf'
 
 describe('createReimbursementPdf', () => {
+  test('places the donation waiver cross in the gray checkbox', () => {
+    expect(donationWaiverPosition).toEqual({ x: 283, y: 701 })
+  })
   test('provides ten positions for all receipt table rows', () => {
     expect(reimbursementReceiptPositions).toHaveLength(10)
     expect(reimbursementReceiptPositions[1].number).toEqual({

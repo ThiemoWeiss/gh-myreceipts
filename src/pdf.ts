@@ -6,6 +6,8 @@ export const reimbursementDataStyle = {
   color: { red: 0, green: 0.2, blue: 0.4 },
 } as const
 
+export const donationWaiverPosition = { x: 283, y: 701 } as const
+
 export const reimbursementDataPositions = {
   applicantName: { x: 72, y: 668 },
   email: { x: 72, y: 625 },
@@ -80,8 +82,8 @@ export async function createReimbursementPdf(
   }
 
   page.drawText(data.donationWaiver ? 'X' : '', {
-    x: 170,
-    y: 755,
+    x: donationWaiverPosition.x,
+    y: donationWaiverPosition.y,
     size: reimbursementDataStyle.size,
     font: dataFont,
     color: dataInk,
