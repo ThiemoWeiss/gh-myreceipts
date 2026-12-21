@@ -23,6 +23,14 @@ The application stores open requests locally in the browser:
 4. Edit receipt fields directly or remove a receipt with "Beleg löschen".
 5. The total is calculated automatically and shown with two decimal places.
 
+## Preferences
+
+The "Konfiguration" panel stores applicant defaults locally:
+
+1. Configure name, email, IBAN, donation waiver, and billing office.
+2. Select one or more open requests.
+3. Use "Vorgaben übernehmen" to apply the preferences only to those open requests.
+
 ## Development
 
 Requirements: Node.js 22.13 or later within the 22.x release line, and npm.

@@ -13,6 +13,12 @@ import {
   updateReceipt,
 } from './requestStore'
 import type { OpenRequest, Receipt } from './requestStore'
+import {
+  applyPreferencesToOpenRequests,
+  loadPreferences,
+  savePreferences,
+} from './preferencesStore'
+import type { Preferences } from './preferencesStore'
 import './App.css'
 
 const billingOffices = [
@@ -37,6 +43,9 @@ export default function App() {
   const [activeRequestId, setActiveRequestId] = useState(() => requests[0]?.id ?? '')
   const [error, setError] = useState('')
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({})
+  const [configurationOpen, setConfigurationOpen] = useState(false)
+  const [preferences, setPreferences] = useState<Preferences>(() => loadPreferences())
+  const [adoptionIds, setAdoptionIds] = useState<string[]>([])
   const previewUrlsRef = useRef(previewUrls)
 
   useEffect(() => {
@@ -108,6 +117,32 @@ export default function App() {
     const remaining = requests.filter((request) => request.id !== activeRequest.id)
     setRequests(remaining)
     setActiveRequestId(remaining[0].id)
+  }
+
+  const openConfiguration = () => {
+    setPreferences(loadPreferences())
+    setAdoptionIds([])
+    setConfigurationOpen(true)
+  }
+
+  const updatePreferences = (changes: Partial<Preferences>) => {
+    const nextPreferences = { ...preferences, ...changes }
+    setPreferences(nextPreferences)
+    savePreferences(nextPreferences)
+  }
+
+  const toggleRequestAdoption = (requestId: string) => {
+    setAdoptionIds((current) =>
+      current.includes(requestId)
+        ? current.filter((id) => id !== requestId)
+        : [...current, requestId],
+    )
+  }
+
+  const applyPreferences = () => {
+    setRequests((current) =>
+      applyPreferencesToOpenRequests(current, adoptionIds, preferences),
+    )
   }
 
   const addActiveReceipt = () => {
@@ -224,7 +259,71 @@ export default function App() {
         ))}
         <button type="button" onClick={createRequest}>Neuen Antrag erstellen</button>
         <button type="button" onClick={deleteRequest}>Antrag löschen</button>
+        <button type="button" onClick={openConfiguration}>Konfiguration</button>
       </aside>
+      {configurationOpen && (
+        <section className="configuration">
+          <h2>Konfiguration und Vorgaben</h2>
+          <label>
+            Vorgabe Name, Vorname
+            <input
+              value={preferences.applicantName}
+              onChange={(event) => updatePreferences({ applicantName: event.target.value })}
+            />
+          </label>
+          <label>
+            Vorgabe E-Mail-Adresse
+            <input
+              type="email"
+              value={preferences.email}
+              onChange={(event) => updatePreferences({ email: event.target.value })}
+            />
+          </label>
+          <label>
+            Vorgabe IBAN
+            <input
+              value={preferences.iban}
+              onChange={(event) => updatePreferences({ iban: event.target.value })}
+            />
+          </label>
+          <label className="donation-waiver-option">
+            <span>Vorgabe Spendenverzicht</span>
+            <input
+              type="checkbox"
+              checked={preferences.donationWaiver}
+              onChange={(event) => updatePreferences({ donationWaiver: event.target.checked })}
+            />
+          </label>
+          <label>
+            Vorgabe Abrechnungsstelle
+            <select
+              value={preferences.billingOffice}
+              onChange={(event) => updatePreferences({ billingOffice: event.target.value })}
+            >
+              <option value="">Keine Vorgabe</option>
+              {billingOffices.map((office) => (
+                <option key={office} value={office}>{office}</option>
+              ))}
+            </select>
+          </label>
+          <fieldset>
+            <legend>Offene Anträge übernehmen</legend>
+            {requests.map((request) => (
+              <label key={request.id}>
+                <input
+                  type="checkbox"
+                  checked={adoptionIds.includes(request.id)}
+                  onChange={() => toggleRequestAdoption(request.id)}
+                  aria-label="Vorgabe übernehmen"
+                />
+                {request.billingOffice || 'Bitte Abrechnungsstelle wählen'}
+              </label>
+            ))}
+          </fieldset>
+          <button type="button" onClick={applyPreferences}>Vorgaben übernehmen</button>
+          <button type="button" onClick={() => setConfigurationOpen(false)}>Schließen</button>
+        </section>
+      )}
       <form onSubmit={submit} noValidate>
         <label>
           Abrechnungsstelle

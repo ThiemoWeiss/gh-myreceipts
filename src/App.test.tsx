@@ -120,6 +120,25 @@ test('reports missing name and billing office separately in one attempt', () => 
   )
 })
 
+test('shows and applies applicant preferences to selected open requests', () => {
+  cleanup()
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.change(screen.getByLabelText('Vorgabe Name, Vorname'), {
+    target: { value: 'Erika Muster' },
+  })
+  fireEvent.change(screen.getByLabelText('Vorgabe E-Mail-Adresse'), {
+    target: { value: 'erika@example.test' },
+  })
+  fireEvent.change(screen.getByLabelText('Vorgabe IBAN'), {
+    target: { value: 'DE02123456789012345678' },
+  })
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Vorgabe übernehmen' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Vorgaben übernehmen' }))
+  expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Erika Muster')
+  expect((screen.getByLabelText('E-Mail-Adresse') as HTMLInputElement).value).toBe('erika@example.test')
+})
+
 test('switches the PDF preview with the selected open request', async () => {
   cleanup()
   render(<App />)
