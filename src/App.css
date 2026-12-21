@@ -54,6 +54,19 @@ button {
   cursor: pointer;
 }
 
+label.donation-waiver-option {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.35rem;
+  width: fit-content;
+}
+
+label.donation-waiver-option input {
+  min-height: 1rem;
+  margin: 0;
+}
+
 .pdf-preview {
   display: grid;
   gap: 1rem;

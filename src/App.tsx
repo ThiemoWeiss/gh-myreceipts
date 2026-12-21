@@ -248,7 +248,8 @@ export default function App() {
             onChange={(event) => updateActiveRequestField('email', event.target.value)}
           />
         </label>
-        <label>
+        <label className="donation-waiver-option">
+          <span>Spende - Verzicht auf Erstattung</span>
           <input
             type="checkbox"
             checked={activeRequest.donationWaiver}
@@ -257,7 +258,6 @@ export default function App() {
               event.target.checked,
             )}
           />
-          Spende - Verzicht auf Erstattung
         </label>
         <label>
           IBAN

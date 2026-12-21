@@ -39,6 +39,7 @@ test('shows the reimbursement form', () => {
   expect(screen.getByLabelText('Datum')).toBeTruthy()
   expect(screen.getByLabelText('Beschreibung')).toBeTruthy()
   expect(screen.getByLabelText('Betrag')).toBeTruthy()
+  expect(screen.getByRole('checkbox', { name: 'Spende - Verzicht auf Erstattung' })).toBeTruthy()
 })
 
 test('shows the generated PDF in a preview and offers a download', async () => {
