@@ -81,7 +81,7 @@ The milestones are a proposed ordering, not a commitment to implement each as on
 
 ## Questions to resolve before the affected work
 
-- **PDF library:** keep the comparison open until pdf-lib, jsPDF, and alternatives are assessed for field-exact overlay on the existing template, browser compatibility, maintenance, licensing, and automated PDF verification. The current implementation uses pdf-lib provisionally.
+- **PDF library:** pdf-lib is selected for the first vertical slice. It supports loading and modifying the supplied one-page PDF, browser-based output, MIT licensing, maintenance, and automated verification. jsPDF can create PDF documents but requires additional template-overlay integration for this workflow.
 - **Minimum browser versions:** test Chrome and Firefox on Android 17 first. iPhone and iPad remain untested until practical device testing is available; no Apple tester is assigned yet.
 - **Backup import:** merge existing and imported data; existing settings and requests take precedence.
 - **Receipt numbering:** warn for duplicate receipt numbers but allow submission. A deleted receipt does not trigger automatic renumbering; renumbering is a separate manual action.

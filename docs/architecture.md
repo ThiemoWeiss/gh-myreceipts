@@ -79,7 +79,7 @@ Settings can provide applicant details and other defaults. When a setting change
 - **Digital processing:** legal and financial requirements for future electronic submission require separate investigation before that feature is designed.
 - **PDF acceptance:** the first milestone requires field-exact placement on the supplied form, not only readable generated content.
 - **PDF delivery:** the first milestone downloads the PDF directly and does not open a print dialog; printing remains a later user action.
-- **PDF library:** pdf-lib is provisionally used. The library decision remains open until the comparison criteria of template overlay, Android/iPhone browser compatibility, maintenance, licensing, and automated PDF verification are evaluated.
+- **PDF library:** pdf-lib is selected. The npm package is MIT-licensed, has a smaller unpacked package footprint than jsPDF, and directly loads the existing template for field-exact browser-based overlay. jsPDF would require additional template integration.
 - **Backup import:** imports merge with existing data, and existing settings and requests take precedence.
 - **Duplicate receipts:** duplicate receipt numbers produce a warning but do not block submission.
 - **Deleted receipts:** deleting a receipt leaves numbering gaps; renumbering is explicit and manual.
@@ -88,7 +88,6 @@ Settings can provide applicant details and other defaults. When a setting change
 
 ## 7. Open decisions
 
-- Complete the PDF-library comparison against the agreed criteria.
 - Confirm the Chrome and Firefox test matrix on Android 17.
 - Assign an iPhone/iPad tester and supported versions when devices are available.
 - Define the detailed controls and testing approach for local data access and export warnings.
