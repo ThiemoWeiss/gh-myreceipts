@@ -13,6 +13,16 @@ The first milestone provides a German form for one reimbursement request and one
 
 The PDF leaves the upper "Belegnummer" field and all payment approval fields unfilled.
 
+## Open requests
+
+The application stores open requests locally in the browser:
+
+1. Use "Neuen Antrag erstellen" to add another open request.
+2. Switch between open requests in the request list.
+3. Use "Beleg hinzufügen" to add up to ten receipts.
+4. Edit receipt fields directly or remove a receipt with "Beleg löschen".
+5. The total is calculated automatically and shown with two decimal places.
+
 ## Development
 
 Requirements: Node.js 22.13 or later within the 22.x release line, and npm.

@@ -9,6 +9,7 @@ vi.mock('./pdf', () => ({
 }))
 
 beforeEach(() => {
+  localStorage.clear()
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
     ok: true,
     arrayBuffer: vi.fn().mockResolvedValue(new ArrayBuffer(32)),
@@ -26,7 +27,9 @@ beforeEach(() => {
 })
 
 test('shows the reimbursement form', () => {
+  cleanup()
   render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
   expect(screen.getByRole('heading', { name: 'GH MyReceipts' })).toBeTruthy()
   expect(screen.getByLabelText('Name, Vorname')).toBeTruthy()
   expect(screen.getByLabelText('E-Mail-Adresse')).toBeTruthy()
@@ -41,6 +44,7 @@ test('shows the reimbursement form', () => {
 test('shows the generated PDF in a preview and offers a download', async () => {
   cleanup()
   render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
   fireEvent.change(screen.getByLabelText('Name, Vorname'), { target: { value: 'Erika Muster' } })
   fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH FLB' } })
   fireEvent.change(screen.getByLabelText('Belegnummer'), { target: { value: '1' } })
@@ -54,4 +58,13 @@ test('shows the generated PDF in a preview and offers a download', async () => {
     expect(screen.getByTitle('PDF-Vorschau')).toBeTruthy()
   })
   expect(screen.getByRole('link', { name: 'PDF herunterladen' })).toBeTruthy()
+})
+
+test('creates a second open request and manages its receipts', () => {
+  cleanup()
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Neuen Antrag erstellen' }))
+  expect(screen.getByRole('heading', { name: 'Offene Anträge' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
+  expect(screen.getAllByText('Beleg 1').length).toBeGreaterThan(0)
 })

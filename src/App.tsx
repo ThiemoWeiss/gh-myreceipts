@@ -2,6 +2,16 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createReimbursementPdf } from './pdf'
 import type { ReimbursementData } from './pdf'
+import {
+  addReceipt,
+  calculateReceiptTotal,
+  createOpenRequest,
+  loadOpenRequests,
+  removeReceipt,
+  saveOpenRequests,
+  updateReceipt,
+} from './requestStore'
+import type { OpenRequest, Receipt } from './requestStore'
 import './App.css'
 
 const billingOffices = [
@@ -16,19 +26,15 @@ const billingOffices = [
 ] as const
 
 export default function App() {
-  const [data, setData] = useState<ReimbursementData>({
-    applicantName: '',
-    email: '',
-    iban: '',
-    donationWaiver: false,
-    billingOffice: '',
-    receiptNumber: '',
-    receiptDate: '',
-    receiptDescription: '',
-    receiptAmount: '',
+  const [requests, setRequests] = useState<OpenRequest[]>(() => {
+    const stored = loadOpenRequests()
+    return stored.length > 0 ? stored : [createOpenRequest()]
   })
+  const [activeRequestId, setActiveRequestId] = useState(() => requests[0]?.id ?? '')
   const [error, setError] = useState('')
   const [previewUrl, setPreviewUrl] = useState('')
+
+  const activeRequest = requests.find((request) => request.id === activeRequestId) ?? requests[0]!
 
   useEffect(() => {
     return () => {
@@ -38,24 +44,93 @@ export default function App() {
     }
   }, [previewUrl])
 
-  const update = (field: keyof ReimbursementData, value: string | boolean) => {
-    setData((current) => ({ ...current, [field]: value }))
+  useEffect(() => {
+    saveOpenRequests(requests)
+  }, [requests])
+
+  const updateRequest = (changes: Partial<OpenRequest>) => {
+    setRequests((current) =>
+      current.map((request) =>
+        request.id === activeRequest.id ? { ...request, ...changes } : request))
+  }
+
+  const updateActiveRequestField = (
+    field: 'applicantName' | 'email' | 'iban' | 'donationWaiver' | 'billingOffice',
+    value: string | boolean,
+  ) => {
+    updateRequest({ [field]: value })
+  }
+
+  const createRequest = () => {
+    const request = createOpenRequest()
+    setRequests((current) => [...current, request])
+    setActiveRequestId(request.id)
+  }
+
+  const deleteRequest = () => {
+    if (requests.length === 1) {
+      const request = createOpenRequest()
+      setRequests([request])
+      setActiveRequestId(request.id)
+      return
+    }
+    const remaining = requests.filter((request) => request.id !== activeRequest.id)
+    setRequests(remaining)
+    setActiveRequestId(remaining[0].id)
+  }
+
+  const addActiveReceipt = () => {
+    try {
+      setRequests((current) =>
+        current.map((request) =>
+          request.id === activeRequest.id
+            ? addReceipt(request, {
+                number: String(request.receipts.length + 1),
+                date: '',
+                description: '',
+                amount: '0,00',
+              })
+            : request))
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Beleg konnte nicht hinzugefügt werden.')
+    }
+  }
+
+  const updateActiveReceipt = (
+    receiptId: string,
+    changes: Partial<Omit<Receipt, 'id'>>,
+  ) => {
+    setRequests((current) =>
+      current.map((request) =>
+        request.id === activeRequest.id
+          ? updateReceipt(request, receiptId, changes)
+          : request))
+  }
+
+  const removeActiveReceipt = (receiptId: string) => {
+    setRequests((current) =>
+      current.map((request) =>
+        request.id === activeRequest.id
+          ? removeReceipt(request, receiptId)
+          : request))
   }
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     setError('')
 
-    if (!data.applicantName.trim() || !data.billingOffice) {
+    if (!activeRequest.applicantName.trim() || !activeRequest.billingOffice) {
       setError('Name und Abrechnungsstelle sind erforderlich.')
       return
     }
-    if (!data.receiptNumber.trim() || !data.receiptDate.trim()
-      || !data.receiptDescription.trim() || !data.receiptAmount.trim()) {
+    if (activeRequest.receipts.length === 0
+      || activeRequest.receipts.some((receipt) =>
+        !receipt.number.trim() || !receipt.date.trim()
+        || !receipt.description.trim() || !receipt.amount.trim())) {
       setError('Alle Belegfelder sind erforderlich.')
       return
     }
-    if (!data.donationWaiver && !data.iban.trim()) {
+    if (!activeRequest.donationWaiver && !activeRequest.iban.trim()) {
       setError('Bei Erstattung ist die IBAN erforderlich.')
       return
     }
@@ -65,7 +140,22 @@ export default function App() {
       if (!response.ok) {
         throw new Error(`Vorlage konnte nicht geladen werden (${response.status}).`)
       }
-      const pdf = await createReimbursementPdf(new Uint8Array(await response.arrayBuffer()), data)
+      const firstReceipt = activeRequest.receipts[0]
+      const pdfData: ReimbursementData = {
+        applicantName: activeRequest.applicantName,
+        email: activeRequest.email,
+        iban: activeRequest.iban,
+        donationWaiver: activeRequest.donationWaiver,
+        billingOffice: activeRequest.billingOffice,
+        receiptNumber: firstReceipt.number,
+        receiptDate: firstReceipt.date,
+        receiptDescription: firstReceipt.description,
+        receiptAmount: firstReceipt.amount,
+      }
+      const pdf = await createReimbursementPdf(
+        new Uint8Array(await response.arrayBuffer()),
+        pdfData,
+      )
       const pdfBuffer = new ArrayBuffer(pdf.byteLength)
       new Uint8Array(pdfBuffer).set(pdf)
       const url = URL.createObjectURL(new Blob([pdfBuffer], { type: 'application/pdf' }))
@@ -78,43 +168,71 @@ export default function App() {
   return (
     <main>
       <h1>GH MyReceipts</h1>
+      <aside>
+        <h2>Offene Anträge</h2>
+        {requests.map((request) => (
+          <button
+            type="button"
+            key={request.id}
+            className={request.id === activeRequest.id ? 'active-request' : ''}
+            onClick={() => setActiveRequestId(request.id)}
+          >
+            {request.name}
+          </button>
+        ))}
+        <button type="button" onClick={createRequest}>Neuen Antrag erstellen</button>
+        <button type="button" onClick={deleteRequest}>Antrag löschen</button>
+      </aside>
       <form onSubmit={submit}>
+        <label>
+          Antragsname
+          <input
+            value={activeRequest.name}
+            onChange={(event) => updateRequest({ name: event.target.value })}
+          />
+        </label>
         <label>
           Name, Vorname
           <input
-            value={data.applicantName}
-            onChange={(event) => update('applicantName', event.target.value)}
+            value={activeRequest.applicantName}
+            onChange={(event) => updateActiveRequestField('applicantName', event.target.value)}
           />
         </label>
         <label>
           E-Mail-Adresse
           <input
             type="email"
-            value={data.email}
-            onChange={(event) => update('email', event.target.value)}
+            value={activeRequest.email}
+            onChange={(event) => updateActiveRequestField('email', event.target.value)}
           />
         </label>
         <label>
           <input
             type="checkbox"
-            checked={data.donationWaiver}
-            onChange={(event) => update('donationWaiver', event.target.checked)}
+            checked={activeRequest.donationWaiver}
+            onChange={(event) => updateActiveRequestField(
+              'donationWaiver',
+              event.target.checked,
+            )}
           />
           Spende - Verzicht auf Erstattung
         </label>
         <label>
           IBAN
           <input
-            value={data.iban}
-            onChange={(event) => update('iban', event.target.value)}
-            required={!data.donationWaiver}
+            value={activeRequest.iban}
+            onChange={(event) => updateActiveRequestField('iban', event.target.value)}
+            required={!activeRequest.donationWaiver}
           />
         </label>
         <label>
           Abrechnungsstelle
           <select
-            value={data.billingOffice}
-            onChange={(event) => update('billingOffice', event.target.value)}
+            value={activeRequest.billingOffice}
+            onChange={(event) => updateActiveRequestField(
+              'billingOffice',
+              event.target.value,
+            )}
           >
             <option value="">Bitte wählen</option>
             {billingOffices.map((office) => (
@@ -123,37 +241,61 @@ export default function App() {
           </select>
         </label>
 
-        <fieldset>
-          <legend>Beleg</legend>
+        {activeRequest.receipts.map((receipt, index) => (
+          <fieldset key={receipt.id}>
+            <legend>Beleg {index + 1}</legend>
           <label>
             Belegnummer
             <input
-              value={data.receiptNumber}
-              onChange={(event) => update('receiptNumber', event.target.value)}
+              value={receipt.number}
+              onChange={(event) => updateActiveReceipt(receipt.id, {
+                number: event.target.value,
+              })}
             />
           </label>
           <label>
             Datum
             <input
-              value={data.receiptDate}
-              onChange={(event) => update('receiptDate', event.target.value)}
+              value={receipt.date}
+              onChange={(event) => updateActiveReceipt(receipt.id, {
+                date: event.target.value,
+              })}
             />
           </label>
           <label>
             Beschreibung
             <input
-              value={data.receiptDescription}
-              onChange={(event) => update('receiptDescription', event.target.value)}
+              value={receipt.description}
+              onChange={(event) => updateActiveReceipt(receipt.id, {
+                description: event.target.value,
+              })}
             />
           </label>
           <label>
             Betrag
             <input
-              value={data.receiptAmount}
-              onChange={(event) => update('receiptAmount', event.target.value)}
+              value={receipt.amount}
+              onChange={(event) => updateActiveReceipt(receipt.id, {
+                amount: event.target.value,
+              })}
             />
           </label>
-        </fieldset>
+            <button type="button" onClick={() => removeActiveReceipt(receipt.id)}>
+              Beleg löschen
+            </button>
+          </fieldset>
+        ))}
+
+        <p>
+          Gesamtbetrag: {calculateReceiptTotal(activeRequest.receipts).toFixed(2).replace('.', ',')} €
+        </p>
+        <button
+          type="button"
+          onClick={addActiveReceipt}
+          disabled={activeRequest.receipts.length >= 10}
+        >
+          Beleg hinzufügen
+        </button>
 
         {error && <p role="alert">{error}</p>}
         <button type="submit">PDF erzeugen</button>

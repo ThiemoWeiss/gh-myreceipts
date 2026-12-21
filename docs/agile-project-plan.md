@@ -44,6 +44,8 @@ Acceptance:
 
 ### 2. Open requests and receipt management
 
+Status: implemented for automated verification; browser persistence and the ten-receipt boundary are in implementation.
+
 - Store data locally and allow multiple open requests.
 - Add, edit, and delete receipt entries, with a maximum of ten entries per request.
 - Require a receipt number, date, description, and amount for each entered receipt.

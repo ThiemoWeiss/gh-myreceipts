@@ -1,0 +1,78 @@
+import { beforeEach, describe, expect, test } from 'vitest'
+import {
+  addReceipt,
+  calculateReceiptTotal,
+  createOpenRequest,
+  loadOpenRequests,
+  removeReceipt,
+  saveOpenRequests,
+  updateReceipt,
+} from './requestStore'
+
+beforeEach(() => {
+  localStorage.clear()
+})
+
+describe('open request storage', () => {
+  test('calculates positive, negative, and zero receipt amounts', () => {
+    let request = createOpenRequest()
+    for (const amount of ['12,34', '-2,34', '0,00']) {
+      request = addReceipt(request, {
+        number: '1',
+        date: '21.12.2026',
+        description: 'Betrag',
+        amount,
+      })
+    }
+    expect(calculateReceiptTotal(request.receipts)).toBe(10)
+  })
+  test('creates an open request with an empty receipt list', () => {
+    const request = createOpenRequest()
+    expect(request.status).toBe('open')
+    expect(request.receipts).toEqual([])
+  })
+
+  test('stores and loads multiple open requests locally', () => {
+    const first = createOpenRequest()
+    const second = createOpenRequest()
+    saveOpenRequests([first, second])
+    expect(loadOpenRequests()).toHaveLength(2)
+  })
+
+  test('returns no requests when local storage contains invalid JSON', () => {
+    localStorage.setItem('gh-myreceipts.open-requests.v1', '{invalid')
+    expect(loadOpenRequests()).toEqual([])
+  })
+
+  test('adds, updates, and removes a receipt', () => {
+    let request = createOpenRequest()
+    request = addReceipt(request, {
+      number: '1',
+      date: '21.12.2026',
+      description: 'Testmaterial',
+      amount: '12,34',
+    })
+    request = updateReceipt(request, request.receipts[0].id, { description: 'Busfahrt' })
+    expect(request.receipts[0].description).toBe('Busfahrt')
+    request = removeReceipt(request, request.receipts[0].id)
+    expect(request.receipts).toHaveLength(0)
+  })
+
+  test('rejects an eleventh receipt', () => {
+    let request = createOpenRequest()
+    for (let index = 1; index <= 10; index += 1) {
+      request = addReceipt(request, {
+        number: String(index),
+        date: '21.12.2026',
+        description: 'Beleg',
+        amount: '1,00',
+      })
+    }
+    expect(() => addReceipt(request, {
+      number: '11',
+      date: '21.12.2026',
+      description: 'Zu viele',
+      amount: '1,00',
+    })).toThrow('Ein Antrag kann höchstens zehn Belege enthalten.')
+  })
+})
