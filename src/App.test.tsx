@@ -64,6 +64,7 @@ test('creates a second open request and manages its receipts', () => {
   cleanup()
   render(<App />)
   fireEvent.click(screen.getByRole('button', { name: 'Neuen Antrag erstellen' }))
+  expect(screen.getByRole('button', { name: 'Antrag 2' })).toBeTruthy()
   expect(screen.getByRole('heading', { name: 'Offene Anträge' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
   expect(screen.getAllByText('Beleg 1').length).toBeGreaterThan(0)

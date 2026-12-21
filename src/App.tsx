@@ -28,7 +28,10 @@ const billingOffices = [
 export default function App() {
   const [requests, setRequests] = useState<OpenRequest[]>(() => {
     const stored = loadOpenRequests()
-    return stored.length > 0 ? stored : [createOpenRequest()]
+    if (stored.length > 0) {
+      return stored
+    }
+    return [{ ...createOpenRequest(), name: 'Antrag 1' }]
   })
   const [activeRequestId, setActiveRequestId] = useState(() => requests[0]?.id ?? '')
   const [error, setError] = useState('')
@@ -62,14 +65,17 @@ export default function App() {
   }
 
   const createRequest = () => {
-    const request = createOpenRequest()
+    const request = {
+      ...createOpenRequest(),
+      name: `Antrag ${requests.length + 1}`,
+    }
     setRequests((current) => [...current, request])
     setActiveRequestId(request.id)
   }
 
   const deleteRequest = () => {
     if (requests.length === 1) {
-      const request = createOpenRequest()
+      const request = { ...createOpenRequest(), name: 'Antrag 1' }
       setRequests([request])
       setActiveRequestId(request.id)
       return
@@ -170,14 +176,14 @@ export default function App() {
       <h1>GH MyReceipts</h1>
       <aside>
         <h2>Offene Anträge</h2>
-        {requests.map((request) => (
+        {requests.map((request, index) => (
           <button
             type="button"
             key={request.id}
             className={request.id === activeRequest.id ? 'active-request' : ''}
             onClick={() => setActiveRequestId(request.id)}
           >
-            {request.name}
+            {request.name === 'Neuer Antrag' ? `Antrag ${index + 1}` : request.name}
           </button>
         ))}
         <button type="button" onClick={createRequest}>Neuen Antrag erstellen</button>
