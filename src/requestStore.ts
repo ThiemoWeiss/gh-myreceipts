@@ -8,7 +8,6 @@ export type Receipt = {
 
 export type OpenRequest = {
   id: string
-  name: string
   applicantName: string
   email: string
   iban: string
@@ -30,7 +29,6 @@ function createId(prefix: string): string {
 export function createOpenRequest(): OpenRequest {
   return {
     id: createId('request'),
-    name: 'Neuer Antrag',
     applicantName: '',
     email: '',
     iban: '',

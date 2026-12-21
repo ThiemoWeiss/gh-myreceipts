@@ -31,7 +31,7 @@ export default function App() {
     if (stored.length > 0) {
       return stored
     }
-    return [{ ...createOpenRequest(), name: 'Antrag 1' }]
+    return [createOpenRequest()]
   })
   const [activeRequestId, setActiveRequestId] = useState(() => requests[0]?.id ?? '')
   const [error, setError] = useState('')
@@ -65,17 +65,14 @@ export default function App() {
   }
 
   const createRequest = () => {
-    const request = {
-      ...createOpenRequest(),
-      name: `Antrag ${requests.length + 1}`,
-    }
+    const request = createOpenRequest()
     setRequests((current) => [...current, request])
     setActiveRequestId(request.id)
   }
 
   const deleteRequest = () => {
     if (requests.length === 1) {
-      const request = { ...createOpenRequest(), name: 'Antrag 1' }
+      const request = createOpenRequest()
       setRequests([request])
       setActiveRequestId(request.id)
       return
@@ -176,14 +173,14 @@ export default function App() {
       <h1>GH MyReceipts</h1>
       <aside>
         <h2>Offene Anträge</h2>
-        {requests.map((request, index) => (
+        {requests.map((request) => (
           <button
             type="button"
             key={request.id}
             className={request.id === activeRequest.id ? 'active-request' : ''}
             onClick={() => setActiveRequestId(request.id)}
           >
-            {request.name === 'Neuer Antrag' ? `Antrag ${index + 1}` : request.name}
+            {request.billingOffice || 'Bitte Abrechnungsstelle wählen'}
           </button>
         ))}
         <button type="button" onClick={createRequest}>Neuen Antrag erstellen</button>
@@ -191,11 +188,19 @@ export default function App() {
       </aside>
       <form onSubmit={submit}>
         <label>
-          Antragsname
-          <input
-            value={activeRequest.name}
-            onChange={(event) => updateRequest({ name: event.target.value })}
-          />
+          Abrechnungsstelle
+          <select
+            value={activeRequest.billingOffice}
+            onChange={(event) => updateActiveRequestField(
+              'billingOffice',
+              event.target.value,
+            )}
+          >
+            <option value="">Bitte wählen</option>
+            {billingOffices.map((office) => (
+              <option key={office} value={office}>{office}</option>
+            ))}
+          </select>
         </label>
         <label>
           Name, Vorname
@@ -230,21 +235,6 @@ export default function App() {
             onChange={(event) => updateActiveRequestField('iban', event.target.value)}
             required={!activeRequest.donationWaiver}
           />
-        </label>
-        <label>
-          Abrechnungsstelle
-          <select
-            value={activeRequest.billingOffice}
-            onChange={(event) => updateActiveRequestField(
-              'billingOffice',
-              event.target.value,
-            )}
-          >
-            <option value="">Bitte wählen</option>
-            {billingOffices.map((office) => (
-              <option key={office} value={office}>{office}</option>
-            ))}
-          </select>
         </label>
 
         {activeRequest.receipts.map((receipt, index) => (
