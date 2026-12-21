@@ -1,9 +1,15 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
-import { createReimbursementPdf } from './pdf'
+import { createReimbursementPdf, reimbursementDataStyle } from './pdf'
 
 describe('createReimbursementPdf', () => {
+  test('uses larger bold dark-blue styling for reimbursement data', () => {
+    expect(reimbursementDataStyle.size).toBeGreaterThanOrEqual(12)
+    expect(reimbursementDataStyle.font).toBe('Helvetica-Bold')
+    expect(reimbursementDataStyle.color).toEqual({ red: 0, green: 0.2, blue: 0.4 })
+  })
+
   test('creates an A4 PDF from synthetic reimbursement data', async () => {
     const referencePdf = new Uint8Array(await readFile(
       join(process.cwd(), 'public/reference/Gospelhouse-Antrag-Kostenerstattung.pdf'),
