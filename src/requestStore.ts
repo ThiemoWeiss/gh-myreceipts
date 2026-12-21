@@ -96,3 +96,15 @@ export function calculateReceiptTotal(receipts: Receipt[]): number {
     return Number.isFinite(amount) ? total + amount : total
   }, 0)
 }
+
+export function formatReceiptAmount(amount: string): string {
+  const normalized = amount.trim().replace(',', '.')
+  if (!normalized) {
+    return '0,00'
+  }
+  const parsed = Number(normalized)
+  if (!Number.isFinite(parsed)) {
+    return amount
+  }
+  return parsed.toFixed(2).replace('.', ',')
+}

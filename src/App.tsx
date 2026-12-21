@@ -6,6 +6,7 @@ import {
   addReceipt,
   calculateReceiptTotal,
   createOpenRequest,
+  formatReceiptAmount,
   loadOpenRequests,
   removeReceipt,
   saveOpenRequests,
@@ -311,6 +312,9 @@ export default function App() {
               value={receipt.amount}
               onChange={(event) => updateActiveReceipt(receipt.id, {
                 amount: event.target.value,
+              })}
+              onBlur={(event) => updateActiveReceipt(receipt.id, {
+                amount: formatReceiptAmount(event.target.value),
               })}
             />
           </label>

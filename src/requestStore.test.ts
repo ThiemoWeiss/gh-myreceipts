@@ -3,6 +3,7 @@ import {
   addReceipt,
   calculateReceiptTotal,
   createOpenRequest,
+  formatReceiptAmount,
   loadOpenRequests,
   removeReceipt,
   saveOpenRequests,
@@ -14,6 +15,12 @@ beforeEach(() => {
 })
 
 describe('open request storage', () => {
+  test('formats receipt amounts with exactly two decimal places', () => {
+    expect(formatReceiptAmount('12')).toBe('12,00')
+    expect(formatReceiptAmount('12.3')).toBe('12,30')
+    expect(formatReceiptAmount('-2,5')).toBe('-2,50')
+    expect(formatReceiptAmount('0')).toBe('0,00')
+  })
   test('calculates positive, negative, and zero receipt amounts', () => {
     let request = createOpenRequest()
     for (const amount of ['12,34', '-2,34', '0,00']) {

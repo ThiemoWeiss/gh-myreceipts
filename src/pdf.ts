@@ -68,6 +68,14 @@ export async function createReimbursementPdf(
     reimbursementDataStyle.color.blue,
   )
 
+  const formatAmount = (amount: string): string => {
+    const normalized = amount.trim().replace(',', '.')
+    const parsed = Number(normalized)
+    return Number.isFinite(parsed)
+      ? `${parsed.toFixed(2).replace('.', ',')} €`
+      : `${amount} €`
+  }
+
   page.drawText(data.donationWaiver ? 'X' : '', {
     x: 170,
     y: 755,
@@ -149,7 +157,7 @@ export async function createReimbursementPdf(
       font: dataFont,
       color: dataInk,
     })
-    page.drawText(`${receipt.amount} €`, {
+    page.drawText(formatAmount(receipt.amount), {
       x: position.amount.x,
       y: position.amount.y,
       size: reimbursementDataStyle.size,
