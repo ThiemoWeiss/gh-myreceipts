@@ -20,9 +20,9 @@ export const reimbursementDataPositions = {
 } as const
 
 export const reimbursementReceiptPositions = Array.from({ length: 10 }, (_, index) => ({
-  number: { x: 72, y: 483 - index * 19 },
+  number: { x: 118, y: 483 - index * 19 },
   date: { x: 137, y: 483 - index * 19 },
-  description: { x: 290, y: 483 - index * 19 },
+  description: { x: 224, y: 483 - index * 19 },
   amount: { x: 498, y: 483 - index * 19 },
 }))
 
@@ -124,8 +124,12 @@ export async function createReimbursementPdf(
 
   receipts.slice(0, 10).forEach((receipt, index) => {
     const position = reimbursementReceiptPositions[index]
+    const receiptNumberWidth = dataFont.widthOfTextAtSize(
+      receipt.number,
+      reimbursementDataStyle.size,
+    )
     page.drawText(receipt.number, {
-      x: position.number.x,
+      x: position.number.x - receiptNumberWidth,
       y: position.number.y,
       size: reimbursementDataStyle.size,
       font: dataFont,

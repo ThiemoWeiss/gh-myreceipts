@@ -14,9 +14,10 @@ describe('createReimbursementPdf', () => {
   test('provides ten positions for all receipt table rows', () => {
     expect(reimbursementReceiptPositions).toHaveLength(10)
     expect(reimbursementReceiptPositions[1].number).toEqual({
-      x: 72,
+      x: 118,
       y: 464,
     })
+    expect(reimbursementReceiptPositions[1].description.x).toBe(224)
   })
   test('uses larger bold dark-blue styling for reimbursement data', () => {
     expect(reimbursementDataStyle.size).toBeGreaterThanOrEqual(12)
