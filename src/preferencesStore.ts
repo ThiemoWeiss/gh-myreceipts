@@ -7,6 +7,7 @@ export type Preferences = {
   iban: string
   donationWaiver: boolean
   billingOffice: string
+  automaticReceiptNumbering: boolean
 }
 
 const STORAGE_KEY = 'gh-myreceipts.preferences.v1'
@@ -37,6 +38,10 @@ export function parsePreferences(parsed: unknown): Preferences {
   if (values.donationWaiver !== undefined && typeof values.donationWaiver !== 'boolean') {
     throw new Error('Invalid preferences')
   }
+  if (values.automaticReceiptNumbering !== undefined
+    && typeof values.automaticReceiptNumbering !== 'boolean') {
+    throw new Error('Invalid preferences')
+  }
   if (typeof values.billingOffice === 'string' && values.billingOffice
     && !billingOffices.some((office) => office === values.billingOffice)) {
     throw new Error('Invalid preferences')
@@ -47,6 +52,8 @@ export function parsePreferences(parsed: unknown): Preferences {
     iban: typeof values.iban === 'string' ? values.iban : defaults.iban,
     billingOffice: typeof values.billingOffice === 'string' ? values.billingOffice : defaults.billingOffice,
     donationWaiver: typeof values.donationWaiver === 'boolean' ? values.donationWaiver : defaults.donationWaiver,
+    automaticReceiptNumbering: typeof values.automaticReceiptNumbering === 'boolean'
+      ? values.automaticReceiptNumbering : defaults.automaticReceiptNumbering,
   }
 }
 
@@ -56,6 +63,7 @@ export function createDefaultPreferences(): Preferences {
     email: '',
     iban: '',
     donationWaiver: false,
+    automaticReceiptNumbering: true,
     billingOffice: '',
   }
 }
@@ -98,6 +106,7 @@ export function applyPreferencesToOpenRequests(
       email: preferences.email,
       iban: preferences.iban,
       donationWaiver: preferences.donationWaiver,
+      automaticReceiptNumbering: preferences.automaticReceiptNumbering,
       billingOffice: preferences.billingOffice
         ? request.id === officeRecipient?.id ? preferences.billingOffice : ''
         : request.billingOffice,

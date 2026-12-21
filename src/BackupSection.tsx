@@ -288,6 +288,7 @@ export function BackupSection({
             <details key={label}>
               <summary>{label} anzeigen</summary>
               <p>E-Mail: {request.email || '–'} · IBAN: {request.iban || '–'} · Spendenverzicht: {request.donationWaiver ? 'Ja' : 'Nein'}</p>
+              <p>Automatische Belegnummerierung: {request.automaticReceiptNumbering ? 'Ja' : 'Nein'}</p>
               <ul>
                 {request.receipts.map((receipt) => (
                   <li key={receipt.id}>{receipt.number} · {receipt.date} · {receipt.description} · {receipt.amount} €</li>

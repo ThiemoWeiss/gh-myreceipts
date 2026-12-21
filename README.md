@@ -17,11 +17,17 @@ Offene Anträge werden lokal im Browser gespeichert. Mit „Neuen Antrag erstell
 
 Ein neuer Beleg öffnet sich zur Eingabe. Änderungen werden automatisch gespeichert. Tippe auf die Belegzeile, um die Eingabe ein- oder auszuklappen. Beim Öffnen eines anderen Belegs klappt die Eingabe ebenfalls zu. Das Papierkorbsymbol löscht den jeweiligen Beleg. Der Gesamtbetrag wird automatisch berechnet.
 
+Die automatische Belegnummerierung ist zunächst aktiviert und beginnt pro Antrag bei 1. Neue Belege erhalten die nächste Nummer nach der höchsten vorhandenen positiven ganzzahligen Nummer; andere Nummern werden dabei nicht berücksichtigt. Du kannst jede Nummer ändern. Gelöschte Belege hinterlassen Lücken. Mit „Belege neu nummerieren“ kannst du nach Bestätigung alle Nummern des aktuellen Antrags in ihrer Reihenfolge ab 1 überschreiben.
+
+Gleiche Belegnummern werden angezeigt, verhindern aber nicht die PDF-Erzeugung. Äußere Leerzeichen werden beim Vergleich ignoriert; `1` und `01` gelten als unterschiedlich.
+
 ### Konfiguration
 
 Über „Konfiguration“ gelangst du auf eine eigene Seite. Dort werden Vorgaben für Name, E-Mail, IBAN, Spendenverzicht und Abrechnungsstelle lokal gespeichert. Wähle offene Anträge aus und übernimm die Vorgaben mit „Vorgaben übernehmen“. Mit „Zurück zum Antrag“ kehrst du zum Formular zurück.
 
 Neue Anträge erhalten die gespeicherten Vorgaben automatisch. Ist die vorgegebene Abrechnungsstelle bereits einem anderen offenen Antrag zugeordnet, bleibt sie beim neuen Antrag oder bei der Übernahme in einen anderen Antrag leer; die übrigen Vorgaben werden übernommen. Wähle dann eine freie Abrechnungsstelle. Nach der Übernahme musst du eine zuvor erzeugte PDF-Vorschau erneut erzeugen.
+
+Die automatische Belegnummerierung lässt sich dort für neue Anträge ein- oder ausschalten. Für vorhandene Anträge gilt die Änderung erst, wenn du sie auswählst und „Vorgaben übernehmen“ betätigst; dabei werden auch die übrigen Vorgaben übernommen. Bei ausgeschalteter Automatik bleibt die Nummer neuer Belege zunächst leer.
 
 Wenn gespeicherte Vorgaben nicht gelesen oder Änderungen nicht gespeichert werden können, erscheint eine Warnung und die Bearbeitung der Vorgaben wird gesperrt. Ungültige gespeicherte Vorgaben werden nicht überschrieben.
 
@@ -36,6 +42,8 @@ Enthält ein zusammengeführter Antrag mehr als zehn Belege, entferne überzähl
 Kann die App lokale Anträge oder Vorgaben nicht lesen, bleiben die ursprünglichen Daten erhalten. Beim Import kannst du ausdrücklich entscheiden, ob sie durch die Sicherung ersetzt werden sollen. Falls Änderungen nicht gespeichert werden können, warnt die App; du kannst die aktuellen Anträge exportieren. Der Import ist bis zum erfolgreichen Speichern gesperrt. Bearbeite Daten während eines Imports nicht in anderen Tabs.
 
 Eine Unterschrift wird noch nicht unterstützt und ist deshalb nicht Bestandteil der Sicherung. iPhone und iPad sind bisher nicht auf Geräten getestet.
+
+Sicherungen aus Version 0.4.0 bleiben importierbar; für sie ist die automatische Belegnummerierung zunächst aktiviert. Neue Sicherungen enthalten die Nummerierungseinstellung und können von älteren App-Versionen nicht importiert werden.
 
 
 ## Development

@@ -376,6 +376,123 @@ test('creates a second open request and manages its receipts', () => {
   expect(screen.getByRole('button', { name: /Beleg 1.*0,00/ })).toBeTruthy()
 })
 
+test('numbers new receipts after the highest existing integer without renumbering deletions', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
+  fireEvent.change(screen.getByLabelText('Belegnummer'), { target: { value: '3' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
+  expect((screen.getByLabelText('Belegnummer') as HTMLInputElement).value).toBe('4')
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg 1 löschen' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
+  expect((screen.getByLabelText('Belegnummer') as HTMLInputElement).value).toBe('5')
+  fireEvent.click(screen.getByRole('button', { name: 'Neuen Antrag erstellen' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
+  expect((screen.getByLabelText('Belegnummer') as HTMLInputElement).value).toBe('1')
+})
+
+test('applies automatic numbering only to selected requests and new requests', () => {
+  const { unmount } = render(<App />)
+  fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH AA' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Neuen Antrag erstellen' }))
+  fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH DON' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Automatische Belegnummerierung' }))
+  fireEvent.click(screen.getAllByRole('checkbox', { name: 'Vorgabe übernehmen' })[0])
+  fireEvent.click(screen.getByRole('button', { name: 'Vorgaben übernehmen' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
+  expect((screen.getByLabelText('Belegnummer') as HTMLInputElement).value).toBe('1')
+  fireEvent.click(screen.getByRole('button', { name: 'GH AA' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
+  expect((screen.getByLabelText('Belegnummer') as HTMLInputElement).value).toBe('')
+  fireEvent.click(screen.getByRole('button', { name: 'Neuen Antrag erstellen' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
+  expect((screen.getByLabelText('Belegnummer') as HTMLInputElement).value).toBe('')
+  unmount()
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'GH AA' }))
+  expect(screen.getByText('Automatische Belegnummerierung für diesen Antrag: deaktiviert')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
+  expect((screen.getByLabelText('Belegnummer') as HTMLInputElement).value).toBe('')
+})
+
+test('imports a version 1 backup and enables numbering for its legacy requests', async () => {
+  const legacy = {
+    format: 'gh-myreceipts-backup',
+    version: 1,
+    preferences: { applicantName: '', email: '', iban: '', billingOffice: '', donationWaiver: false },
+    requests: [{
+      id: 'legacy-request', applicantName: 'Erika Muster', email: '', iban: '', billingOffice: 'GH AA',
+      donationWaiver: false, status: 'open', receipts: [],
+    }],
+  }
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  const file = new File([JSON.stringify(legacy)], 'legacy.json')
+  fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
+  expect((await screen.findByRole('status')).textContent).toContain('1 hinzugefügt')
+  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  fireEvent.click(screen.getByRole('button', { name: 'GH AA' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
+  expect((screen.getByLabelText('Belegnummer') as HTMLInputElement).value).toBe('1')
+})
+
+test('warns about matching trimmed receipt numbers but permits PDF generation', async () => {
+  const request = {
+    ...createOpenRequest(), applicantName: 'Erika Muster', billingOffice: 'GH AA', donationWaiver: true,
+    receipts: ['1', '01', ' 1 '].map((number, index) => ({
+      id: `receipt-${index}`, number, date: '21.12.2026', description: 'Material', amount: '1,00',
+    })),
+  }
+  saveOpenRequests([request])
+  render(<App />)
+  expect(screen.getByText(/Belegnummern.*mehrfach/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+  await waitFor(() => expect(createReimbursementPdf).toHaveBeenCalled())
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg 3 löschen' }))
+  expect(screen.queryByText(/Belegnummern.*mehrfach/)).toBeNull()
+})
+
+test('renumbers receipts only after confirmation and preserves data when cancelled', () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
+  fireEvent.change(screen.getByLabelText('Belegnummer'), { target: { value: '20' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Belege neu nummerieren' }))
+  expect((screen.getByLabelText('Belegnummer') as HTMLInputElement).value).toBe('21')
+  fireEvent.click(screen.getByRole('button', { name: 'Belege neu nummerieren' }))
+  expect((screen.getByLabelText('Belegnummer') as HTMLInputElement).value).toBe('2')
+  fireEvent.click(screen.getByRole('button', { name: /Beleg 1.*0,00/ }))
+  expect((screen.getByLabelText('Belegnummer') as HTMLInputElement).value).toBe('1')
+  expect(confirm).toHaveBeenCalledTimes(2)
+})
+
+test('invalidates an existing PDF preview only after confirmed renumbering', async () => {
+  const request = {
+    ...createOpenRequest(), applicantName: 'Erika Muster', billingOffice: 'GH AA', donationWaiver: true,
+    receipts: [{ id: 'receipt-1', number: '20', date: '21.12.2026', description: 'Material', amount: '1,00' }],
+  }
+  saveOpenRequests([request])
+  vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+  await waitFor(() => expect(screen.getByTitle('PDF-Vorschau')).toBeTruthy())
+  fireEvent.click(screen.getByRole('button', { name: 'Belege neu nummerieren' }))
+  expect(screen.getByTitle('PDF-Vorschau')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Belege neu nummerieren' }))
+  expect(screen.queryByTitle('PDF-Vorschau')).toBeNull()
+})
+
+test('does not export stale automatic numbering settings changed in another tab', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  savePreferences({ ...createDefaultPreferences(), automaticReceiptNumbering: false })
+  fireEvent.click(screen.getByRole('button', { name: 'Sicherung exportieren' }))
+  expect(screen.getByRole('alert').textContent).toContain('zwischenzeitlich geändert')
+  expect(URL.createObjectURL).not.toHaveBeenCalled()
+})
+
 test('does not offer an office already used by another open request', () => {
   cleanup()
   render(<App />)
@@ -387,6 +504,7 @@ test('does not offer an office already used by another open request', () => {
 
 test('applies saved preferences to new requests without duplicating offices', () => {
   savePreferences({
+    ...createDefaultPreferences(),
     applicantName: 'Erika Muster', email: 'erika@example.test', iban: '',
     donationWaiver: true, billingOffice: 'GH AA',
   })

@@ -70,6 +70,8 @@ Settings can provide applicant details and other defaults. When a setting change
 
 Imports validate a versioned JSON format and stage changes before writing. Existing settings remain unless unreadable settings are explicitly replaced. A request conflicting by ID or billing office can be skipped, replaced, or merged after user confirmation; merging retains existing fields and receipt IDs. Merged requests may temporarily exceed ten receipts, but PDF generation remains blocked until they are reduced. A request conflicting with multiple existing requests aborts the import. Storage snapshots detect intervening changes, and failed saves trigger rollback attempts with explicit failure reporting.
 
+Automatic receipt numbering is stored with each request and defaults to on when migrating existing data. The preference applies to new requests and to existing requests selected for adoption. Backup format version 2 includes both settings; version 1 imports migrate them to on. Older app versions cannot read version 2 backups.
+
 ## 6. Decisions and risks
 
 - **Local browser storage:** persistent use is planned after the first milestone, but browser data can be removed or evicted. A local backup reduces recovery risk but does not guarantee retention.
@@ -85,6 +87,7 @@ Imports validate a versioned JSON format and stage changes before writing. Exist
 - **Backup import:** existing settings take precedence. The user resolves request conflicts by skipping, replacing, or merging; existing fields and matching receipt IDs take precedence during a merge.
 - **Duplicate receipts:** duplicate receipt numbers produce a warning but do not block submission.
 - **Deleted receipts:** deleting a receipt leaves numbering gaps; renumbering is explicit and manual.
+- **Receipt numbering:** new automatic numbers follow the highest existing positive integer in the request. Non-integer numbers are ignored. Duplicate detection trims outer whitespace and otherwise compares exact text; confirmed renumbering replaces all numbers in receipt order.
 - **Submitted output:** submitted-request data and generated PDF output are preserved unchanged when settings change.
 - **Browser storage:** the UI warns about browser data loss and export contents containing personal data.
 
