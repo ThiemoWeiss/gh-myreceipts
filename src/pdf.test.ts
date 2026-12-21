@@ -1,13 +1,37 @@
 import { readFile } from 'node:fs/promises'
+import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
-import { createReimbursementPdf, reimbursementDataStyle } from './pdf'
+import {
+  billingOfficePositions,
+  createReimbursementPdf,
+  reimbursementDataPositions,
+  reimbursementDataStyle,
+} from './pdf'
 
 describe('createReimbursementPdf', () => {
   test('uses larger bold dark-blue styling for reimbursement data', () => {
     expect(reimbursementDataStyle.size).toBeGreaterThanOrEqual(12)
     expect(reimbursementDataStyle.font).toBe('Helvetica-Bold')
     expect(reimbursementDataStyle.color).toEqual({ red: 0, green: 0.2, blue: 0.4 })
+  })
+
+  test('places data inside the reference gray fields', () => {
+    expect(reimbursementDataPositions.applicantName).toEqual({ x: 72, y: 668 })
+    expect(reimbursementDataPositions.email).toEqual({ x: 72, y: 625 })
+    expect(reimbursementDataPositions.iban).toEqual({ x: 72, y: 582 })
+    expect(reimbursementDataPositions.receipt).toEqual({
+      number: { x: 72, y: 483 },
+      date: { x: 137, y: 483 },
+      description: { x: 290, y: 483 },
+      amount: { x: 498, y: 483 },
+    })
+    expect(reimbursementDataPositions.total).toEqual({ x: 498, y: 289 })
+  })
+
+  test('places billing-office marks in the office checkboxes', () => {
+    expect(billingOfficePositions['GH FLB']).toEqual({ x: 431, y: 622 })
+    expect(billingOfficePositions['GH Zentrale']).toEqual({ x: 531, y: 599 })
   })
 
   test('creates an A4 PDF from synthetic reimbursement data', async () => {
@@ -30,5 +54,6 @@ describe('createReimbursementPdf', () => {
     expect(result).toBeInstanceOf(Uint8Array)
     expect(result.byteLength).toBeGreaterThan(10_000)
     expect(new TextDecoder().decode(result.slice(0, 5))).toBe('%PDF-')
+    await writeFile('/tmp/gh-reimbursement-preview.pdf', result)
   })
 })

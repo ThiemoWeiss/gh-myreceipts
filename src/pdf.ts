@@ -6,6 +6,30 @@ export const reimbursementDataStyle = {
   color: { red: 0, green: 0.2, blue: 0.4 },
 } as const
 
+export const reimbursementDataPositions = {
+  applicantName: { x: 72, y: 668 },
+  email: { x: 72, y: 625 },
+  iban: { x: 72, y: 582 },
+  receipt: {
+    number: { x: 72, y: 483 },
+    date: { x: 137, y: 483 },
+    description: { x: 290, y: 483 },
+    amount: { x: 498, y: 483 },
+  },
+  total: { x: 498, y: 289 },
+} as const
+
+export const billingOfficePositions: Record<string, { x: number; y: number }> = {
+  'GH AA': { x: 431, y: 665 },
+  'GH DON': { x: 431, y: 644 },
+  'GH FLB': { x: 431, y: 622 },
+  'GH GD': { x: 431, y: 601 },
+  'GH NÖ': { x: 531, y: 663 },
+  'GH SHA': { x: 531, y: 640 },
+  'GH WÜ': { x: 531, y: 621 },
+  'GH Zentrale': { x: 531, y: 599 },
+}
+
 export type ReimbursementData = {
   applicantName: string
   email: string
@@ -39,30 +63,20 @@ export async function createReimbursementPdf(
     color: dataInk,
   })
   page.drawText(data.applicantName, {
-    x: 52,
-    y: 682,
+    x: reimbursementDataPositions.applicantName.x,
+    y: reimbursementDataPositions.applicantName.y,
     size: reimbursementDataStyle.size,
     font: dataFont,
     color: dataInk,
   })
   page.drawText(data.email, {
-    x: 52,
-    y: 639,
+    x: reimbursementDataPositions.email.x,
+    y: reimbursementDataPositions.email.y,
     size: reimbursementDataStyle.size,
     font: dataFont,
     color: dataInk,
   })
 
-  const billingOfficePositions: Record<string, { x: number; y: number }> = {
-    'GH AA': { x: 405, y: 665 },
-    'GH DON': { x: 395, y: 644 },
-    'GH FLB': { x: 400, y: 622 },
-    'GH GD': { x: 405, y: 601 },
-    'GH NÖ': { x: 509, y: 663 },
-    'GH SHA': { x: 502, y: 640 },
-    'GH WÜ': { x: 506, y: 621 },
-    'GH Zentrale': { x: 478, y: 599 },
-  }
   const billingOfficePosition = billingOfficePositions[data.billingOffice]
   if (billingOfficePosition) {
     page.drawText('X', {
@@ -76,8 +90,8 @@ export async function createReimbursementPdf(
 
   if (!data.donationWaiver) {
     page.drawText(data.iban, {
-      x: 52,
-      y: 597,
+      x: reimbursementDataPositions.iban.x,
+      y: reimbursementDataPositions.iban.y,
       size: reimbursementDataStyle.size,
       font: dataFont,
       color: dataInk,
@@ -85,36 +99,36 @@ export async function createReimbursementPdf(
   }
 
   page.drawText(data.receiptNumber, {
-    x: 52,
-    y: 526,
+    x: reimbursementDataPositions.receipt.number.x,
+    y: reimbursementDataPositions.receipt.number.y,
     size: reimbursementDataStyle.size,
     font: dataFont,
     color: dataInk,
   })
   page.drawText(data.receiptDate, {
-    x: 137,
-    y: 526,
+    x: reimbursementDataPositions.receipt.date.x,
+    y: reimbursementDataPositions.receipt.date.y,
     size: reimbursementDataStyle.size,
     font: dataFont,
     color: dataInk,
   })
   page.drawText(data.receiptDescription, {
-    x: 290,
-    y: 526,
+    x: reimbursementDataPositions.receipt.description.x,
+    y: reimbursementDataPositions.receipt.description.y,
     size: reimbursementDataStyle.size,
     font: dataFont,
     color: dataInk,
   })
   page.drawText(`${data.receiptAmount} €`, {
-    x: 498,
-    y: 526,
+    x: reimbursementDataPositions.receipt.amount.x,
+    y: reimbursementDataPositions.receipt.amount.y,
     size: reimbursementDataStyle.size,
     font: dataFont,
     color: dataInk,
   })
   page.drawText(`${data.receiptAmount} €`, {
-    x: 498,
-    y: 474,
+    x: reimbursementDataPositions.total.x,
+    y: reimbursementDataPositions.total.y,
     size: reimbursementDataStyle.size,
     font: dataFont,
     color: dataInk,
