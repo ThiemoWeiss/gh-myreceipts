@@ -5,6 +5,7 @@ import {
   createOpenRequest,
   formatReceiptAmount,
   loadOpenRequests,
+  nextReceiptNumber,
   removeReceipt,
   saveOpenRequests,
   updateReceipt,
@@ -74,6 +75,21 @@ describe('open request storage', () => {
     localStorage.setItem('gh-myreceipts.open-requests.v1', '{invalid')
     expect(() => loadOpenRequests()).toThrow()
     expect(localStorage.getItem('gh-myreceipts.open-requests.v1')).toBe('{invalid')
+  })
+
+  test('restores legacy requests with automatic numbering enabled', () => {
+    const request = createOpenRequest()
+    const { automaticReceiptNumbering: _, ...legacy } = request
+    localStorage.setItem('gh-myreceipts.open-requests.v1', JSON.stringify([legacy]))
+    expect(loadOpenRequests()[0].automaticReceiptNumbering).toBe(true)
+  })
+
+  test('finds the next number after numeric values without losing integer precision', () => {
+    const receipts = ['01', 'B-10', '', '9007199254740993'].map((number, index) => ({
+      id: String(index), number, date: '', description: '', amount: '',
+    }))
+    expect(nextReceiptNumber(receipts)).toBe('9007199254740994')
+    expect(nextReceiptNumber(receipts.slice(1, 3))).toBe('1')
   })
 
   test('adds, updates, and removes a receipt', () => {

@@ -10,6 +10,8 @@ import {
   createOpenRequest,
   formatReceiptAmount,
   getStoredRequestsSnapshot,
+  hasDuplicateReceiptNumbers,
+  nextReceiptNumber,
   parseOpenRequests,
   removeReceipt,
   saveOpenRequests,
@@ -266,7 +268,7 @@ export default function App() {
   const addActiveReceipt = () => {
     try {
       const updatedRequest = addReceipt(activeRequest, {
-        number: String(activeRequest.receipts.length + 1),
+        number: activeRequest.automaticReceiptNumbering ? nextReceiptNumber(activeRequest.receipts) : '',
         date: '',
         description: '',
         amount: '0,00',
@@ -304,6 +306,13 @@ export default function App() {
         request.id === activeRequest.id
           ? removeReceipt(request, receiptId)
           : request))
+  }
+
+  const renumberReceipts = () => {
+    if (!window.confirm('Alle Belegnummern dieses Antrags ab 1 neu vergeben? Vorhandene Nummern werden überschrieben.')) return
+    updateRequest({
+      receipts: activeRequest.receipts.map((receipt, index) => ({ ...receipt, number: String(index + 1) })),
+    })
   }
 
   const submit = async (event: FormEvent) => {
@@ -419,6 +428,15 @@ export default function App() {
               onChange={(event) => updatePreferences({ donationWaiver: event.target.checked })}
             />
           </label>
+          <label className="donation-waiver-option">
+            <span>Automatische Belegnummerierung</span>
+            <input
+              type="checkbox"
+              checked={preferences.automaticReceiptNumbering}
+              onChange={(event) => updatePreferences({ automaticReceiptNumbering: event.target.checked })}
+            />
+          </label>
+          <p>Die Einstellung gilt für neue Anträge. Bestehende Anträge können sie unten übernehmen.</p>
           <label>
             Vorgabe Abrechnungsstelle
             <select
@@ -622,17 +640,24 @@ export default function App() {
           </section>
         ))}
 
+        {hasDuplicateReceiptNumbers(activeRequest.receipts) && (
+          <p role="status">Belegnummern sind mehrfach vergeben. Das PDF kann trotzdem erzeugt werden.</p>
+        )}
         <p>
           Gesamtbetrag: {formatReceiptAmount(
             String(calculateReceiptTotal(activeRequest.receipts)),
           )} €
         </p>
+        <p>Automatische Belegnummerierung für diesen Antrag: {activeRequest.automaticReceiptNumbering ? 'aktiviert' : 'deaktiviert'}</p>
         <button
           type="button"
           onClick={addActiveReceipt}
           disabled={activeRequest.receipts.length >= 10}
         >
           Beleg hinzufügen
+        </button>
+        <button type="button" onClick={renumberReceipts} disabled={activeRequest.receipts.length === 0}>
+          Belege neu nummerieren
         </button>
 
         {error && <p role="alert">{error}</p>}

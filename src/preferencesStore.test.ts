@@ -3,6 +3,7 @@ import {
   loadPreferences,
   savePreferences,
   applyPreferencesToOpenRequests,
+  createDefaultPreferences,
 } from './preferencesStore'
 import { createOpenRequest } from './requestStore'
 import type { OpenRequest } from './requestStore'
@@ -23,8 +24,16 @@ describe('preferences', () => {
     expect(() => loadPreferences()).toThrow()
   })
 
+  test('restores legacy preferences with automatic numbering enabled and rejects invalid settings', () => {
+    localStorage.setItem('gh-myreceipts.preferences.v1', '{"applicantName":"Erika Muster"}')
+    expect(loadPreferences().automaticReceiptNumbering).toBe(true)
+    localStorage.setItem('gh-myreceipts.preferences.v1', '{"automaticReceiptNumbering":"false"}')
+    expect(() => loadPreferences()).toThrow()
+  })
+
   test('stores and loads default applicant values locally', () => {
     savePreferences({
+      ...createDefaultPreferences(),
       applicantName: 'Erika Muster',
       email: 'erika@example.test',
       iban: 'DE02123456789012345678',
@@ -42,6 +51,7 @@ describe('preferences', () => {
       { ...second, billingOffice: 'GH DON' },
     ]
     const updated = applyPreferencesToOpenRequests(requests, [first.id], {
+      ...createDefaultPreferences(),
       applicantName: 'Erika Muster',
       email: 'erika@example.test',
       iban: 'DE02123456789012345678',
@@ -56,6 +66,7 @@ describe('preferences', () => {
     const first = { ...createOpenRequest(), billingOffice: 'GH AA' }
     const second = { ...createOpenRequest(), billingOffice: 'GH DON' }
     const preferences = {
+      ...createDefaultPreferences(),
       applicantName: 'Erika Muster', email: '', iban: '', donationWaiver: false, billingOffice: 'GH AA',
     }
 
@@ -70,6 +81,7 @@ describe('preferences', () => {
     const first = { ...createOpenRequest(), billingOffice: 'GH DON' }
     const second = { ...createOpenRequest(), billingOffice: 'GH AA' }
     const preferences = {
+      ...createDefaultPreferences(),
       applicantName: 'Erika Muster', email: '', iban: '', donationWaiver: false, billingOffice: 'GH AA',
     }
 
@@ -83,6 +95,7 @@ describe('preferences', () => {
     const first = createOpenRequest()
     const second = createOpenRequest()
     const preferences = {
+      ...createDefaultPreferences(),
       applicantName: '', email: '', iban: '', donationWaiver: false, billingOffice: 'GH AA',
     }
 

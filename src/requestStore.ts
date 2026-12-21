@@ -13,6 +13,7 @@ export type OpenRequest = {
   iban: string
   donationWaiver: boolean
   billingOffice: string
+  automaticReceiptNumbering: boolean
   status: 'open'
   receipts: Receipt[]
 }
@@ -45,6 +46,7 @@ export function createOpenRequest(): OpenRequest {
     iban: '',
     donationWaiver: false,
     billingOffice: '',
+    automaticReceiptNumbering: true,
     status: 'open',
     receipts: [],
   }
@@ -70,13 +72,16 @@ export function parseOpenRequests(value: unknown): OpenRequest[] {
   const requestIds = new Set<string>()
   return value.map((item: unknown): OpenRequest => {
     const request = record(item, [
-      'id', 'applicantName', 'email', 'iban', 'donationWaiver', 'billingOffice', 'status', 'receipts',
+      'id', 'applicantName', 'email', 'iban', 'donationWaiver', 'billingOffice',
+      'automaticReceiptNumbering', 'status', 'receipts',
     ])
     const id = text(request.id)
     const office = text(request.billingOffice)
     if (!id || requestIds.has(id) || request.status !== 'open'
       || (office && !billingOffices.some((candidate) => candidate === office))
       || typeof request.donationWaiver !== 'boolean'
+      || (request.automaticReceiptNumbering !== undefined
+        && typeof request.automaticReceiptNumbering !== 'boolean')
       || !Array.isArray(request.receipts)) {
       throw new Error('Invalid request data')
     }
@@ -102,10 +107,32 @@ export function parseOpenRequests(value: unknown): OpenRequest[] {
       iban: text(request.iban),
       donationWaiver: request.donationWaiver,
       billingOffice: office,
+      automaticReceiptNumbering: request.automaticReceiptNumbering ?? true,
       status: 'open',
       receipts,
     }
   })
+}
+
+export function nextReceiptNumber(receipts: Receipt[]): string {
+  const highest = receipts.reduce((maximum, receipt) => {
+    const number = receipt.number.trim()
+    if (!/^[0-9]+$/.test(number)) return maximum
+    const value = BigInt(number)
+    return value > maximum ? value : maximum
+  }, 0n)
+  return String(highest + 1n)
+}
+
+export function hasDuplicateReceiptNumbers(receipts: Receipt[]): boolean {
+  const numbers = new Set<string>()
+  for (const receipt of receipts) {
+    const number = receipt.number.trim()
+    if (!number) continue
+    if (numbers.has(number)) return true
+    numbers.add(number)
+  }
+  return false
 }
 
 export function loadOpenRequests(): OpenRequest[] {

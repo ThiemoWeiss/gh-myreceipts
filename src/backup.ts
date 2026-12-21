@@ -47,7 +47,8 @@ export function assertPreferencesMatchStorage(snapshot: BackupStorageSnapshot, p
       && stored.email === preferences.email
       && stored.iban === preferences.iban
       && stored.donationWaiver === preferences.donationWaiver
-      && stored.billingOffice === preferences.billingOffice) return
+      && stored.billingOffice === preferences.billingOffice
+      && stored.automaticReceiptNumbering === preferences.automaticReceiptNumbering) return
   } catch {
     // The error below also covers invalid storage.
   }
@@ -67,7 +68,7 @@ export function hasUnreadablePreferences(snapshot: BackupStorageSnapshot): boole
 export function serializeBackup(preferences: Preferences, requests: OpenRequest[]): string {
   const serialized = JSON.stringify({
     format: 'gh-myreceipts-backup',
-    version: 1,
+    version: 2,
     preferences,
     requests,
   }, null, 2)
@@ -86,7 +87,7 @@ export function parseBackup(serialized: string): Backup {
     throw new Error('Die Sicherungsdatei ist ungültig.')
   }
   const backup = value as Record<string, unknown>
-  if (backup.format !== 'gh-myreceipts-backup' || backup.version !== 1) {
+  if (backup.format !== 'gh-myreceipts-backup' || (backup.version !== 1 && backup.version !== 2)) {
     throw new Error('Das Format oder die Version der Sicherungsdatei wird nicht unterstützt.')
   }
   if (Object.keys(backup).some((key) => !['format', 'version', 'preferences', 'requests'].includes(key))) {
@@ -99,6 +100,15 @@ export function parseBackup(serialized: string): Backup {
   const requiredKeys = ['applicantName', 'email', 'iban', 'billingOffice', 'donationWaiver']
   if (requiredKeys.some((key) => !Object.hasOwn(backup.preferences!, key))) {
     throw new Error('Die Sicherungsdatei enthält unvollständige Vorgaben.')
+  }
+  if (backup.version === 2 && (
+    !Object.hasOwn(backup.preferences, 'automaticReceiptNumbering')
+    || !Array.isArray(backup.requests)
+    || backup.requests.some((request: unknown) =>
+      !request || typeof request !== 'object'
+      || !Object.hasOwn(request, 'automaticReceiptNumbering'))
+  )) {
+    throw new Error('Die Sicherungsdatei enthält unvollständige Einstellungen zur Belegnummerierung.')
   }
   try {
     return {
