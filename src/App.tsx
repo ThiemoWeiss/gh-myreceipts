@@ -325,7 +325,9 @@ export default function App() {
         ))}
 
         <p>
-          Gesamtbetrag: {calculateReceiptTotal(activeRequest.receipts).toFixed(2).replace('.', ',')} €
+          Gesamtbetrag: {formatReceiptAmount(
+            String(calculateReceiptTotal(activeRequest.receipts)),
+          )} €
         </p>
         <button
           type="button"

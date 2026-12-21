@@ -20,6 +20,7 @@ describe('open request storage', () => {
     expect(formatReceiptAmount('12.3')).toBe('12,30')
     expect(formatReceiptAmount('-2,5')).toBe('-2,50')
     expect(formatReceiptAmount('0')).toBe('0,00')
+    expect(formatReceiptAmount('1234.5')).toBe('1.234,50')
   })
   test('calculates positive, negative, and zero receipt amounts', () => {
     let request = createOpenRequest()

@@ -71,9 +71,12 @@ export async function createReimbursementPdf(
   const formatAmount = (amount: string): string => {
     const normalized = amount.trim().replace(',', '.')
     const parsed = Number(normalized)
-    return Number.isFinite(parsed)
-      ? `${parsed.toFixed(2).replace('.', ',')} €`
-      : `${amount} €`
+    if (!Number.isFinite(parsed)) {
+      return `${amount} €`
+    }
+    const [integer, decimal] = parsed.toFixed(2).split('.')
+    const groupedInteger = integer.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+    return `${groupedInteger},${decimal} €`
   }
 
   page.drawText(data.donationWaiver ? 'X' : '', {
@@ -157,8 +160,13 @@ export async function createReimbursementPdf(
       font: dataFont,
       color: dataInk,
     })
-    page.drawText(formatAmount(receipt.amount), {
-      x: position.amount.x,
+    const formattedAmount = formatAmount(receipt.amount)
+    const amountWidth = dataFont.widthOfTextAtSize(
+      formattedAmount,
+      reimbursementDataStyle.size,
+    )
+    page.drawText(formattedAmount, {
+      x: 551 - amountWidth,
       y: position.amount.y,
       size: reimbursementDataStyle.size,
       font: dataFont,
@@ -171,8 +179,13 @@ export async function createReimbursementPdf(
     const amount = Number(normalized)
     return sum + (Number.isFinite(amount) ? amount : 0)
   }, 0)
-  page.drawText(`${total.toFixed(2).replace('.', ',')} €`, {
-    x: reimbursementDataPositions.total.x,
+  const formattedTotal = formatAmount(String(total))
+  const totalWidth = dataFont.widthOfTextAtSize(
+    formattedTotal,
+    reimbursementDataStyle.size,
+  )
+  page.drawText(formattedTotal, {
+    x: 551 - totalWidth,
     y: reimbursementDataPositions.total.y,
     size: reimbursementDataStyle.size,
     font: dataFont,

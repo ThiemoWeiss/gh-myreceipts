@@ -106,5 +106,7 @@ export function formatReceiptAmount(amount: string): string {
   if (!Number.isFinite(parsed)) {
     return amount
   }
-  return parsed.toFixed(2).replace('.', ',')
+  const [integer, decimal] = parsed.toFixed(2).split('.')
+  const groupedInteger = integer.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  return `${groupedInteger},${decimal}`
 }
