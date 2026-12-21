@@ -12,6 +12,17 @@ beforeEach(() => {
 })
 
 describe('preferences', () => {
+  test('reports invalid saved preferences without overwriting them', () => {
+    localStorage.setItem('gh-myreceipts.preferences.v1', '{invalid')
+    expect(() => loadPreferences()).toThrow()
+    expect(localStorage.getItem('gh-myreceipts.preferences.v1')).toBe('{invalid')
+  })
+
+  test('reports invalid preference field types', () => {
+    localStorage.setItem('gh-myreceipts.preferences.v1', '{"billingOffice":42}')
+    expect(() => loadPreferences()).toThrow()
+  })
+
   test('stores and loads default applicant values locally', () => {
     savePreferences({
       applicantName: 'Erika Muster',

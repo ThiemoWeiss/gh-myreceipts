@@ -15,6 +15,7 @@ import {
 import type { OpenRequest, Receipt } from './requestStore'
 import {
   applyPreferencesToOpenRequests,
+  createDefaultPreferences,
   loadPreferences,
   savePreferences,
 } from './preferencesStore'
@@ -41,13 +42,27 @@ function createRequestWithPreferences(requests: OpenRequest[], preferences: Pref
 const officeConflictNotice =
   'Die vorgegebene Abrechnungsstelle ist bereits einem anderen offenen Antrag zugeordnet und wurde nicht übernommen. Bitte eine freie Abrechnungsstelle auswählen.'
 
+function readPreferences() {
+  try {
+    return { value: loadPreferences(), error: '' }
+  } catch {
+    return {
+      value: createDefaultPreferences(),
+      error: 'Die gespeicherten Vorgaben konnten nicht gelesen werden. Sie wurden nicht überschrieben; ihre Bearbeitung ist gesperrt.',
+    }
+  }
+}
+
 export default function App() {
+  const [initialPreferences] = useState(readPreferences)
+  const [preferences, setPreferences] = useState(initialPreferences.value)
+  const [preferencesError, setPreferencesError] = useState(initialPreferences.error)
   const [requests, setRequests] = useState<OpenRequest[]>(() => {
     const stored = loadOpenRequests()
     if (stored.length > 0) {
       return stored
     }
-    return [createRequestWithPreferences([], loadPreferences())]
+    return [createRequestWithPreferences([], initialPreferences.value)]
   })
   const [activeRequestId, setActiveRequestId] = useState(() => requests[0]?.id ?? '')
   const [error, setError] = useState('')
@@ -58,7 +73,6 @@ export default function App() {
   )
   const [applicantDetailsOpen, setApplicantDetailsOpen] = useState(true)
   const [expandedReceiptId, setExpandedReceiptId] = useState<string | null>(null)
-  const [preferences, setPreferences] = useState<Preferences>(() => loadPreferences())
   const [adoptionIds, setAdoptionIds] = useState<string[]>([])
   const previewUrlsRef = useRef(previewUrls)
   const previewRevisions = useRef<Record<string, number>>({})
@@ -123,8 +137,15 @@ export default function App() {
     updateRequest({ [field]: value })
   }
 
+  const refreshPreferences = () => {
+    const result = readPreferences()
+    setPreferences(result.value)
+    setPreferencesError(result.error)
+    return result.value
+  }
+
   const createRequest = () => {
-    const savedPreferences = loadPreferences()
+    const savedPreferences = refreshPreferences()
     const request = createRequestWithPreferences(requests, savedPreferences)
     setRequests((current) => [...current, request])
     setActiveRequestId(request.id)
@@ -137,7 +158,7 @@ export default function App() {
     setExpandedReceiptId(null)
     setNotice('')
     if (requests.length === 1) {
-      const request = createRequestWithPreferences([], loadPreferences())
+      const request = createRequestWithPreferences([], refreshPreferences())
       setRequests([request])
       setActiveRequestId(request.id)
       return
@@ -148,7 +169,7 @@ export default function App() {
   }
 
   const openConfiguration = () => {
-    setPreferences(loadPreferences())
+    refreshPreferences()
     setAdoptionIds([])
     setNotice('')
     window.history.pushState(null, '', '#konfiguration')
@@ -162,8 +183,12 @@ export default function App() {
 
   const updatePreferences = (changes: Partial<Preferences>) => {
     const nextPreferences = { ...preferences, ...changes }
-    setPreferences(nextPreferences)
-    savePreferences(nextPreferences)
+    try {
+      savePreferences(nextPreferences)
+      setPreferences(nextPreferences)
+    } catch {
+      setPreferencesError('Die Vorgaben konnten nicht gespeichert werden. Die Änderung wurde nicht übernommen; ihre Bearbeitung ist gesperrt.')
+    }
   }
 
   const toggleRequestAdoption = (requestId: string) => {
@@ -290,6 +315,7 @@ export default function App() {
   return (
     <main>
       <h1>GH MyReceipts</h1>
+      {preferencesError && <p role="alert">{preferencesError}</p>}
       {notice && <p role="status">{notice}</p>}
       {configurationOpen ? (
         <section className="configuration">
@@ -297,6 +323,7 @@ export default function App() {
             <span aria-hidden="true">← </span>Zurück zum Antrag
           </button>
           <h2>Konfiguration und Vorgaben</h2>
+          <fieldset className="configuration-fields" disabled={Boolean(preferencesError)}>
           <label>
             Vorgabe Name, Vorname
             <input
@@ -354,6 +381,7 @@ export default function App() {
             ))}
           </fieldset>
           <button type="button" onClick={applyPreferences}>Vorgaben übernehmen</button>
+          </fieldset>
         </section>
       ) : (
       <>

@@ -146,7 +146,13 @@ label.donation-waiver-option input {
   background: #f9fafb;
 }
 
-.configuration fieldset label {
+.configuration-fields {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.configuration fieldset:not(.configuration-fields) label {
   display: flex;
   grid-template-columns: none;
   align-items: center;

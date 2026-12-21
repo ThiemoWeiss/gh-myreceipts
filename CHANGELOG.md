@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Apply saved preferences to new requests without assigning a billing office twice
 - Discard outdated PDF previews when request data or preferences change
+- Report unreadable or unsavable preferences without silently overwriting them
 
 ## [0.2.0] - 2026-12-21
 

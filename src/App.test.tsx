@@ -28,7 +28,30 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
+})
+
+test('warns about unreadable preferences and prevents overwriting them', () => {
+  localStorage.setItem('gh-myreceipts.preferences.v1', '{invalid')
+  render(<App />)
+  expect(screen.getByRole('alert').textContent).toContain('Vorgaben')
+  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  expect(screen.getByLabelText('Vorgabe Name, Vorname').matches(':disabled')).toBe(true)
+  expect(localStorage.getItem('gh-myreceipts.preferences.v1')).toBe('{invalid')
+})
+
+test('reports preference save failures without applying unsaved values', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  const setItem = Storage.prototype.setItem
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+    if (key === 'gh-myreceipts.preferences.v1') throw new Error('Storage unavailable')
+    return setItem.call(this, key, value)
+  })
+  fireEvent.change(screen.getByLabelText('Vorgabe Name, Vorname'), { target: { value: 'Erika Muster' } })
+  expect(screen.getByRole('alert').textContent).toContain('gespeichert')
+  expect((screen.getByLabelText('Vorgabe Name, Vorname') as HTMLInputElement).value).toBe('')
 })
 
 test('shows the reimbursement form', () => {

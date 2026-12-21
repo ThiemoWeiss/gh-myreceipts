@@ -12,19 +12,30 @@ const STORAGE_KEY = 'gh-myreceipts.preferences.v1'
 
 export function loadPreferences(): Preferences {
   const serialized = localStorage.getItem(STORAGE_KEY)
-  if (!serialized) {
-    return {
-      applicantName: '',
-      email: '',
-      iban: '',
-      donationWaiver: false,
-      billingOffice: '',
+  if (serialized === null) {
+    return createDefaultPreferences()
+  }
+
+  const parsed: unknown = JSON.parse(serialized)
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Invalid preferences')
+  }
+  const values = parsed as Record<string, unknown>
+  const defaults = createDefaultPreferences()
+  for (const key of ['applicantName', 'email', 'iban', 'billingOffice'] as const) {
+    if (values[key] !== undefined && typeof values[key] !== 'string') {
+      throw new Error('Invalid preferences')
     }
   }
-  try {
-    return { ...createDefaultPreferences(), ...JSON.parse(serialized) }
-  } catch {
-    return createDefaultPreferences()
+  if (values.donationWaiver !== undefined && typeof values.donationWaiver !== 'boolean') {
+    throw new Error('Invalid preferences')
+  }
+  return {
+    applicantName: typeof values.applicantName === 'string' ? values.applicantName : defaults.applicantName,
+    email: typeof values.email === 'string' ? values.email : defaults.email,
+    iban: typeof values.iban === 'string' ? values.iban : defaults.iban,
+    billingOffice: typeof values.billingOffice === 'string' ? values.billingOffice : defaults.billingOffice,
+    donationWaiver: typeof values.donationWaiver === 'boolean' ? values.donationWaiver : defaults.donationWaiver,
   }
 }
 
