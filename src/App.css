@@ -35,6 +35,75 @@ form {
   gap: 1rem;
 }
 
+.applicant-details,
+.receipt-fields {
+  display: grid;
+  gap: 1rem;
+}
+
+.receipt {
+  min-width: 0;
+  border: 1px solid #d1d5db;
+  border-radius: 0.5rem;
+}
+
+.receipt-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.receipt-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.receipt-summary span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.receipt-summary .receipt-description {
+  flex: 1;
+}
+
+.receipt-amount {
+  flex-shrink: 0;
+  margin-left: auto;
+  text-align: right;
+}
+
+.delete-receipt {
+  display: grid;
+  place-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem;
+}
+
+.receipt-fields {
+  padding: 1rem;
+}
+
+@media (max-width: 35rem) {
+  main {
+    margin: 0.5rem auto;
+    padding: 0.75rem;
+  }
+
+  .receipt-summary {
+    gap: 0.35rem;
+    padding: 0.5rem;
+    font-size: 0.875rem;
+  }
+}
+
 label,
 fieldset {
   display: grid;

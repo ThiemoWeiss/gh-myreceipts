@@ -32,21 +32,36 @@ const billingOffices = [
   'GH Zentrale',
 ] as const
 
+function createRequestWithPreferences(requests: OpenRequest[], preferences: Preferences): OpenRequest {
+  const request = createOpenRequest()
+  const updated = applyPreferencesToOpenRequests([...requests, request], [request.id], preferences)
+  return updated[updated.length - 1]
+}
+
+const officeConflictNotice =
+  'Die vorgegebene Abrechnungsstelle ist bereits einem anderen offenen Antrag zugeordnet und wurde nicht übernommen. Bitte eine freie Abrechnungsstelle auswählen.'
+
 export default function App() {
   const [requests, setRequests] = useState<OpenRequest[]>(() => {
     const stored = loadOpenRequests()
     if (stored.length > 0) {
       return stored
     }
-    return [createOpenRequest()]
+    return [createRequestWithPreferences([], loadPreferences())]
   })
   const [activeRequestId, setActiveRequestId] = useState(() => requests[0]?.id ?? '')
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({})
-  const [configurationOpen, setConfigurationOpen] = useState(false)
+  const [configurationOpen, setConfigurationOpen] = useState(
+    () => window.location.hash === '#konfiguration',
+  )
+  const [applicantDetailsOpen, setApplicantDetailsOpen] = useState(true)
+  const [expandedReceiptId, setExpandedReceiptId] = useState<string | null>(null)
   const [preferences, setPreferences] = useState<Preferences>(() => loadPreferences())
   const [adoptionIds, setAdoptionIds] = useState<string[]>([])
   const previewUrlsRef = useRef(previewUrls)
+  const previewRevisions = useRef<Record<string, number>>({})
 
   useEffect(() => {
     previewUrlsRef.current = previewUrls
@@ -74,7 +89,14 @@ export default function App() {
     saveOpenRequests(requests)
   }, [requests])
 
+  useEffect(() => {
+    const handleNavigation = () => setConfigurationOpen(window.location.hash === '#konfiguration')
+    window.addEventListener('popstate', handleNavigation)
+    return () => window.removeEventListener('popstate', handleNavigation)
+  }, [])
+
   const invalidatePreview = (requestId: string) => {
+    previewRevisions.current[requestId] = (previewRevisions.current[requestId] ?? 0) + 1
     setPreviewUrls((current) => {
       const url = current[requestId]
       if (url) {
@@ -97,19 +119,25 @@ export default function App() {
     field: 'applicantName' | 'email' | 'iban' | 'donationWaiver' | 'billingOffice',
     value: string | boolean,
   ) => {
+    if (field === 'billingOffice') setNotice('')
     updateRequest({ [field]: value })
   }
 
   const createRequest = () => {
-    const request = createOpenRequest()
+    const savedPreferences = loadPreferences()
+    const request = createRequestWithPreferences(requests, savedPreferences)
     setRequests((current) => [...current, request])
     setActiveRequestId(request.id)
+    setExpandedReceiptId(null)
+    setNotice(savedPreferences.billingOffice && !request.billingOffice ? officeConflictNotice : '')
   }
 
   const deleteRequest = () => {
     invalidatePreview(activeRequest.id)
+    setExpandedReceiptId(null)
+    setNotice('')
     if (requests.length === 1) {
-      const request = createOpenRequest()
+      const request = createRequestWithPreferences([], loadPreferences())
       setRequests([request])
       setActiveRequestId(request.id)
       return
@@ -122,7 +150,14 @@ export default function App() {
   const openConfiguration = () => {
     setPreferences(loadPreferences())
     setAdoptionIds([])
+    setNotice('')
+    window.history.pushState(null, '', '#konfiguration')
     setConfigurationOpen(true)
+  }
+
+  const closeConfiguration = () => {
+    window.history.pushState(null, '', window.location.pathname + window.location.search)
+    setConfigurationOpen(false)
   }
 
   const updatePreferences = (changes: Partial<Preferences>) => {
@@ -140,24 +175,31 @@ export default function App() {
   }
 
   const applyPreferences = () => {
-    setRequests((current) =>
-      applyPreferencesToOpenRequests(current, adoptionIds, preferences),
+    const updated = applyPreferencesToOpenRequests(requests, adoptionIds, preferences)
+    const conflict = preferences.billingOffice && updated.some((request) =>
+      adoptionIds.includes(request.id) && !request.billingOffice,
     )
+    adoptionIds.forEach(invalidatePreview)
+    setRequests(updated)
+    setNotice(conflict ? officeConflictNotice : '')
   }
 
   const addActiveReceipt = () => {
-    invalidatePreview(activeRequest.id)
     try {
+      const updatedRequest = addReceipt(activeRequest, {
+        number: String(activeRequest.receipts.length + 1),
+        date: '',
+        description: '',
+        amount: '0,00',
+      })
+      const newReceipt = updatedRequest.receipts[updatedRequest.receipts.length - 1]
+      invalidatePreview(activeRequest.id)
       setRequests((current) =>
         current.map((request) =>
           request.id === activeRequest.id
-            ? addReceipt(request, {
-                number: String(request.receipts.length + 1),
-                date: '',
-                description: '',
-                amount: '0,00',
-              })
+            ? updatedRequest
             : request))
+      setExpandedReceiptId(newReceipt.id)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Beleg konnte nicht hinzugefügt werden.')
     }
@@ -177,6 +219,7 @@ export default function App() {
 
   const removeActiveReceipt = (receiptId: string) => {
     invalidatePreview(activeRequest.id)
+    if (expandedReceiptId === receiptId) setExpandedReceiptId(null)
     setRequests((current) =>
       current.map((request) =>
         request.id === activeRequest.id
@@ -211,6 +254,7 @@ export default function App() {
       return
     }
 
+    const revision = previewRevisions.current[activeRequest.id] ?? 0
     try {
       const response = await fetch(`${import.meta.env.BASE_URL}reference/Gospelhouse-Antrag-Kostenerstattung.pdf`)
       if (!response.ok) {
@@ -233,6 +277,7 @@ export default function App() {
         new Uint8Array(await response.arrayBuffer()),
         pdfData,
       )
+      if ((previewRevisions.current[activeRequest.id] ?? 0) !== revision) return
       const pdfBuffer = new ArrayBuffer(pdf.byteLength)
       new Uint8Array(pdfBuffer).set(pdf)
       const url = URL.createObjectURL(new Blob([pdfBuffer], { type: 'application/pdf' }))
@@ -245,24 +290,12 @@ export default function App() {
   return (
     <main>
       <h1>GH MyReceipts</h1>
-      <aside>
-        <h2>Offene Anträge</h2>
-        {requests.map((request) => (
-          <button
-            type="button"
-            key={request.id}
-            className={request.id === activeRequest.id ? 'active-request' : ''}
-            onClick={() => setActiveRequestId(request.id)}
-          >
-            {request.billingOffice || 'Bitte Abrechnungsstelle wählen'}
-          </button>
-        ))}
-        <button type="button" onClick={createRequest}>Neuen Antrag erstellen</button>
-        <button type="button" onClick={deleteRequest}>Antrag löschen</button>
-        <button type="button" onClick={openConfiguration}>Konfiguration</button>
-      </aside>
-      {configurationOpen && (
+      {notice && <p role="status">{notice}</p>}
+      {configurationOpen ? (
         <section className="configuration">
+          <button type="button" onClick={closeConfiguration}>
+            <span aria-hidden="true">← </span>Zurück zum Antrag
+          </button>
           <h2>Konfiguration und Vorgaben</h2>
           <label>
             Vorgabe Name, Vorname
@@ -321,10 +354,39 @@ export default function App() {
             ))}
           </fieldset>
           <button type="button" onClick={applyPreferences}>Vorgaben übernehmen</button>
-          <button type="button" onClick={() => setConfigurationOpen(false)}>Schließen</button>
         </section>
-      )}
+      ) : (
+      <>
+      <aside>
+        <h2>Offene Anträge</h2>
+        {requests.map((request) => (
+          <button
+            type="button"
+            key={request.id}
+            className={request.id === activeRequest.id ? 'active-request' : ''}
+            onClick={() => {
+              setActiveRequestId(request.id)
+              setExpandedReceiptId(null)
+            }}
+          >
+            {request.billingOffice || 'Bitte Abrechnungsstelle wählen'}
+          </button>
+        ))}
+        <button type="button" onClick={createRequest}>Neuen Antrag erstellen</button>
+        <button type="button" onClick={deleteRequest}>Antrag löschen</button>
+        <button type="button" onClick={openConfiguration}>Konfiguration</button>
+      </aside>
       <form onSubmit={submit} noValidate>
+        <button
+          type="button"
+          aria-expanded={applicantDetailsOpen}
+          aria-controls={applicantDetailsOpen ? 'applicant-details' : undefined}
+          onClick={() => setApplicantDetailsOpen(!applicantDetailsOpen)}
+        >
+          <span aria-hidden="true">{applicantDetailsOpen ? '▾' : '▸'} </span>Antragsdaten
+        </button>
+        {applicantDetailsOpen && (
+        <div id="applicant-details" className="applicant-details">
         <label>
           Abrechnungsstelle
           <select
@@ -374,10 +436,41 @@ export default function App() {
             required={!activeRequest.donationWaiver}
           />
         </label>
+        </div>
+        )}
 
         {activeRequest.receipts.map((receipt, index) => (
-          <fieldset key={receipt.id}>
-            <legend>Beleg {index + 1}</legend>
+          <section className="receipt" key={receipt.id}>
+            <div className="receipt-row">
+              <button
+                type="button"
+                className="receipt-summary"
+                aria-label={`Beleg ${receipt.number || index + 1} ${receipt.date} ${receipt.description} ${receipt.amount} €`}
+                aria-expanded={expandedReceiptId === receipt.id}
+                aria-controls={expandedReceiptId === receipt.id ? `receipt-${receipt.id}` : undefined}
+                onClick={() => setExpandedReceiptId(
+                  expandedReceiptId === receipt.id ? null : receipt.id,
+                )}
+              >
+                <span aria-hidden="true">{expandedReceiptId === receipt.id ? '▾' : '▸'}</span>
+                <span>{receipt.number}</span>
+                <span>{receipt.date}</span>
+                <span className="receipt-description">{receipt.description}</span>
+                <span className="receipt-amount">{receipt.amount} €</span>
+              </button>
+              <button
+                type="button"
+                className="delete-receipt"
+                aria-label={`Beleg ${index + 1} löschen`}
+                onClick={() => removeActiveReceipt(receipt.id)}
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v7m4-7v7" />
+                </svg>
+              </button>
+            </div>
+            {expandedReceiptId === receipt.id && (
+            <div id={`receipt-${receipt.id}`} className="receipt-fields">
           <label>
             Belegnummer
             <input
@@ -417,10 +510,9 @@ export default function App() {
               })}
             />
           </label>
-            <button type="button" onClick={() => removeActiveReceipt(receipt.id)}>
-              Beleg löschen
-            </button>
-          </fieldset>
+            </div>
+            )}
+          </section>
         ))}
 
         <p>
@@ -454,6 +546,8 @@ export default function App() {
             PDF herunterladen
           </a>
         </section>
+      )}
+      </>
       )}
     </main>
   )

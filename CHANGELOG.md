@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Local applicant preferences for name, email, IBAN, donation waiver, and billing office
 - Selection of open requests that receive preference changes
+- Separate configuration view and collapsible applicant details
+- Compact, expandable receipt entries with an icon-only delete button
+
+### Fixed
+- Apply saved preferences to new requests without assigning a billing office twice
+- Discard outdated PDF previews when request data or preferences change
 
 ## [0.2.0] - 2026-12-21
 

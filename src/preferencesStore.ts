@@ -48,6 +48,15 @@ export function applyPreferencesToOpenRequests(
   preferences: Preferences,
 ): OpenRequest[] {
   const selectedIds = new Set(requestIds)
+  const selected = requests.filter((request) =>
+    selectedIds.has(request.id) && request.status === 'open',
+  )
+  const officeInUse = requests.some((request) =>
+    !selectedIds.has(request.id) && request.billingOffice === preferences.billingOffice,
+  )
+  const officeRecipient = preferences.billingOffice && !officeInUse
+    ? selected.find((request) => request.billingOffice === preferences.billingOffice) ?? selected[0]
+    : undefined
   return requests.map((request) => {
     if (!selectedIds.has(request.id) || request.status !== 'open') {
       return request
@@ -58,7 +67,9 @@ export function applyPreferencesToOpenRequests(
       email: preferences.email,
       iban: preferences.iban,
       donationWaiver: preferences.donationWaiver,
-      billingOffice: preferences.billingOffice || request.billingOffice,
+      billingOffice: preferences.billingOffice
+        ? request.id === officeRecipient?.id ? preferences.billingOffice : ''
+        : request.billingOffice,
     }
   })
 }

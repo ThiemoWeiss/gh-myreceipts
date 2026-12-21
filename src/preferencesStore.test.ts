@@ -40,4 +40,43 @@ describe('preferences', () => {
     expect(updated[0].applicantName).toBe('Erika Muster')
     expect(updated[1].applicantName).toBe('')
   })
+
+  test('leaves the selected office empty when the default is used by another request', () => {
+    const first = { ...createOpenRequest(), billingOffice: 'GH AA' }
+    const second = { ...createOpenRequest(), billingOffice: 'GH DON' }
+    const preferences = {
+      applicantName: 'Erika Muster', email: '', iban: '', donationWaiver: false, billingOffice: 'GH AA',
+    }
+
+    const updated = applyPreferencesToOpenRequests([first, second], [second.id], preferences)
+
+    expect(updated[0].billingOffice).toBe('GH AA')
+    expect(updated[1].billingOffice).toBe('')
+    expect(updated[1].applicantName).toBe('Erika Muster')
+  })
+
+  test('assigns a default office to at most one selected request, preserving its current owner', () => {
+    const first = { ...createOpenRequest(), billingOffice: 'GH DON' }
+    const second = { ...createOpenRequest(), billingOffice: 'GH AA' }
+    const preferences = {
+      applicantName: 'Erika Muster', email: '', iban: '', donationWaiver: false, billingOffice: 'GH AA',
+    }
+
+    const updated = applyPreferencesToOpenRequests([first, second], [first.id, second.id], preferences)
+
+    expect(updated.map((request) => request.billingOffice)).toEqual(['', 'GH AA'])
+    expect(updated.map((request) => request.applicantName)).toEqual(['Erika Muster', 'Erika Muster'])
+  })
+
+  test('assigns an unused default office to only one of multiple selected requests', () => {
+    const first = createOpenRequest()
+    const second = createOpenRequest()
+    const preferences = {
+      applicantName: '', email: '', iban: '', donationWaiver: false, billingOffice: 'GH AA',
+    }
+
+    const updated = applyPreferencesToOpenRequests([first, second], [first.id, second.id], preferences)
+
+    expect(updated.map((request) => request.billingOffice)).toEqual(['GH AA', ''])
+  })
 })
