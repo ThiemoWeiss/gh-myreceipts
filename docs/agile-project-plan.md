@@ -32,6 +32,8 @@ Help Gospelhouse users prepare an expense reimbursement request in the prescribe
 
 Deliver a German-language interface that captures one reimbursement request and one receipt and generates a PDF resembling the supplied form.
 
+Status: implemented for automated verification; representative manual print verification is pending.
+
 Acceptance:
 - The form captures the details needed for a reimbursement request and one receipt, including the selected billing office.
 - The PDF presents the captured details in the form layout; sections starting with payment approval remain unfilled.

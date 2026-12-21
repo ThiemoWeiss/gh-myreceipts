@@ -1,6 +1,17 @@
 # GH MyReceipts
 
-An application for preparing Gospelhouse expense reimbursement requests. The project is in its initial setup stage; the first reimbursement workflow is not yet implemented.
+An application for preparing Gospelhouse expense reimbursement requests.
+
+## German usage
+
+The first milestone provides a German form for one reimbursement request and one receipt:
+
+1. Enter the applicant name, email address, and IBAN unless you waive reimbursement.
+2. Select exactly one billing office.
+3. Enter the receipt number, date, description, and amount.
+4. Select "PDF erzeugen" to download a PDF based on the supplied Gospelhouse form.
+
+The PDF leaves the upper "Belegnummer" field and all payment approval fields unfilled.
 
 ## Development
 

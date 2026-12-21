@@ -1,0 +1,38 @@
+:root {
+  font-family: Arial, sans-serif;
+  color: #1f2937;
+  background: #f3f4f6;
+}
+
+main {
+  max-width: 48rem;
+  margin: 2rem auto;
+  padding: 1.5rem;
+  background: white;
+  border-radius: 0.5rem;
+  box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 8%);
+}
+
+form {
+  display: grid;
+  gap: 1rem;
+}
+
+label,
+fieldset {
+  display: grid;
+  gap: 0.4rem;
+}
+
+input,
+select,
+button {
+  min-height: 2.25rem;
+  font: inherit;
+}
+
+button {
+  justify-self: start;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+}

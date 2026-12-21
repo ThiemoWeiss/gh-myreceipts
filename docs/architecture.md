@@ -24,7 +24,7 @@ The first milestone is narrower: one reimbursement request, one receipt, German 
 - UI languages: German (Germany) and English (US), with English and language switching added after the first milestone.
 - Documentation: architecture and agile plan in US English; user documentation in each available UI language; code comments in English.
 - The first full request format permits at most ten receipt entries. Payment approval and subsequent sections are not filled by the app initially.
-- The user-supplied `Gospelhouse-Antrag-Kostenerstattung.pdf`, currently outside the project, is the reference for the PDF's appearance. No exact pixel-level tolerance has yet been agreed. Its upper "Belegnummer" field must not be filled; the form says receipts must be submitted as loose attachments.
+- The repository copy of `Gospelhouse-Antrag-Kostenerstattung.pdf` in `public/reference/` is the reference for the PDF's appearance. No exact pixel-level tolerance has yet been agreed. Its upper "Belegnummer" field must not be filled; the form says receipts must be submitted as loose attachments.
 - The form lists the billing offices GH AA, GH DON, GH FLB, GH GD, GH NÖ, GH SHA, GH WÜ, and GH Zentrale; exactly one is selected per request.
 - The selected application stack is React, TypeScript, and Vite, with Vitest and React Testing Library for testing. The PDF library and supported browser versions are not yet selected.
 
