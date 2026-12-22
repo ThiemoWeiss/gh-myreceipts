@@ -7,7 +7,23 @@ beforeEach(() => localStorage.clear())
 afterEach(() => vi.restoreAllMocks())
 
 describe('local backup', () => {
-  test('imports version 1 backups without numbering settings and preserves version 2 settings', () => {
+  test('preserves appearance in version 3 and migrates older backups to system appearance', () => {
+    const request = createOpenRequest()
+    const preferences = { ...createDefaultPreferences(), appearance: 'dark' as const }
+    const serialized = serializeBackup(preferences, [request])
+    expect(JSON.parse(serialized).version).toBe(3)
+    expect(parseBackup(serialized).preferences.appearance).toBe('dark')
+    const legacy = JSON.parse(serialized)
+    legacy.version = 2
+    delete legacy.preferences.appearance
+    expect(parseBackup(JSON.stringify(legacy)).preferences.appearance).toBe('system')
+    legacy.version = 3
+    expect(() => parseBackup(JSON.stringify(legacy))).toThrow()
+    legacy.preferences.appearance = 'invalid'
+    expect(() => parseBackup(JSON.stringify(legacy))).toThrow()
+  })
+
+  test('imports version 1 backups without numbering settings and preserves current settings', () => {
     const request = createOpenRequest()
     const legacy = {
       format: 'gh-myreceipts-backup',
@@ -21,7 +37,7 @@ describe('local backup', () => {
     const disabled = { ...createDefaultPreferences(), automaticReceiptNumbering: false }
     const disabledRequest = { ...request, automaticReceiptNumbering: false }
     const serialized = serializeBackup(disabled, [disabledRequest])
-    expect(JSON.parse(serialized).version).toBe(2)
+    expect(JSON.parse(serialized).version).toBe(3)
     expect(parseBackup(serialized)).toEqual({ preferences: disabled, requests: [disabledRequest] })
     const incomplete = JSON.parse(serialized)
     delete incomplete.requests[0].automaticReceiptNumbering
@@ -41,7 +57,7 @@ describe('local backup', () => {
     const serialized = serializeBackup(preferences, [request])
     expect(JSON.parse(serialized)).toEqual({
       format: 'gh-myreceipts-backup',
-      version: 2,
+      version: 3,
       preferences,
       requests: [request],
     })
@@ -52,7 +68,7 @@ describe('local backup', () => {
 
   test('rejects invalid files and unknown backup versions', () => {
     expect(() => parseBackup('{invalid')).toThrow()
-    expect(() => parseBackup('{"format":"gh-myreceipts-backup","version":3}')).toThrow()
+    expect(() => parseBackup('{"format":"gh-myreceipts-backup","version":4}')).toThrow()
     expect(() => parseBackup('{"format":"gh-myreceipts-backup","version":1,"preferences":{},"requests":[]}')).toThrow()
   })
 

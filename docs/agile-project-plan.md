@@ -48,6 +48,7 @@ Status: implemented for automated verification; browser persistence and the ten-
 
 - Store data locally and allow multiple open requests.
 - Add, edit, and delete receipt entries, with a maximum of ten entries per request. A backup merge may temporarily exceed this limit; adding receipts and generating a PDF remain blocked until the count is reduced.
+- Group applicant details and receipts in independently collapsible sections; keep the receipt total visible when collapsed.
 - Require a receipt number, date, description, and amount for each entered receipt.
 - Calculate the total automatically. Accept positive, negative, and zero amounts with two decimal places.
 - Provide optional automatic receipt numbering per request, starting at 1 and continuing after the highest existing positive integer. Allow manual changes and confirmed renumbering from 1; warn about duplicate trimmed numbers without blocking PDF generation.
@@ -58,6 +59,7 @@ Status for version 1.x.x: English (US) and language switching are deferred. The 
 
 Status preferences: applicant defaults and selected-open-request adoption are implemented for automated verification.
 
+- Provide a settings view with an app-wide appearance choice: system (default), light, or dark.
 - Automatic receipt numbering is a default for new requests and can be adopted by individually selected open requests.
 - Provide defaults for donation waiver, applicant name, email, IBAN, and exactly one billing office.
 - The form lists these billing offices: GH AA, GH DON, GH FLB, GH GD, GH NÖ, GH SHA, GH WÜ, and GH Zentrale.

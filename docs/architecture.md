@@ -70,7 +70,9 @@ Settings can provide applicant details and other defaults. When a setting change
 
 Imports validate a versioned JSON format and stage changes before writing. Existing settings remain unless unreadable settings are explicitly replaced. A request conflicting by ID or billing office can be skipped, replaced, or merged after user confirmation; merging retains existing fields and receipt IDs. Merged requests may temporarily exceed ten receipts, but PDF generation remains blocked until they are reduced. A request conflicting with multiple existing requests aborts the import. Storage snapshots detect intervening changes, and failed saves trigger rollback attempts with explicit failure reporting.
 
-Automatic receipt numbering is stored with each request and defaults to on when migrating existing data. The preference applies to new requests and to existing requests selected for adoption. Backup format version 2 includes both settings; version 1 imports migrate them to on. Older app versions cannot read version 2 backups.
+Automatic receipt numbering is stored with each request and defaults to on when migrating existing data. The preference applies to new requests and to existing requests selected for adoption. Backup format version 2 introduced both settings; version 1 imports migrate them to on.
+
+The app-wide appearance setting supports system, light, and dark modes. System is the default and follows device changes. Backup format version 3 includes appearance; versions 1 and 2 import with the system default. Existing local settings retain precedence during import, and older app versions cannot read version 3 backups.
 
 ## 6. Decisions and risks
 

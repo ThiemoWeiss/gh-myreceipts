@@ -30,14 +30,88 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  delete document.documentElement.dataset.appearance
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+})
+
+test('opens Einstellungen with an accessible icon-only button and preserves old links', () => {
+  render(<App />)
+  const settings = screen.getByRole('button', { name: 'Einstellungen' })
+  expect(settings.textContent).toBe('')
+  expect(settings.querySelector('svg')).toBeTruthy()
+  fireEvent.click(settings)
+  expect(screen.getByRole('heading', { name: 'Einstellungen' })).toBeTruthy()
+  expect(window.location.hash).toBe('#einstellungen')
+  cleanup()
+  window.history.replaceState(null, '', '#konfiguration')
+  render(<App />)
+  expect(screen.getByRole('heading', { name: 'Einstellungen' })).toBeTruthy()
+})
+
+test('saves and restores appearance immediately without modifying requests', () => {
+  const { unmount } = render(<App />)
+  const original = localStorage.getItem('gh-myreceipts.open-requests.v1')
+  expect(document.documentElement.dataset.appearance).toBe('system')
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
+  const appearance = screen.getByLabelText('Erscheinungsbild')
+  expect((appearance as HTMLSelectElement).value).toBe('system')
+  fireEvent.change(appearance, { target: { value: 'dark' } })
+  expect(document.documentElement.dataset.appearance).toBe('dark')
+  expect(localStorage.getItem('gh-myreceipts.open-requests.v1')).toBe(original)
+  unmount()
+  render(<App />)
+  expect(document.documentElement.dataset.appearance).toBe('dark')
+  expect((screen.getByLabelText('Erscheinungsbild') as HTMLSelectElement).value).toBe('dark')
+  fireEvent.change(screen.getByLabelText('Erscheinungsbild'), { target: { value: 'light' } })
+  expect(document.documentElement.dataset.appearance).toBe('light')
+  fireEvent.change(screen.getByLabelText('Erscheinungsbild'), { target: { value: 'system' } })
+  expect(document.documentElement.dataset.appearance).toBe('system')
+})
+
+test('does not apply an appearance that could not be saved', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Storage unavailable') })
+  fireEvent.change(screen.getByLabelText('Erscheinungsbild'), { target: { value: 'dark' } })
+  expect(document.documentElement.dataset.appearance).toBe('system')
+  expect(screen.getByRole('alert').textContent).toContain('nicht gespeichert')
+})
+
+test('does not overwrite preferences changed in another tab when changing appearance', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
+  savePreferences({ ...createDefaultPreferences(), applicantName: 'Andere Vorgabe' })
+  fireEvent.change(screen.getByLabelText('Erscheinungsbild'), { target: { value: 'dark' } })
+  expect(screen.getByRole('alert').textContent).toContain('zwischenzeitlich geändert')
+  expect(localStorage.getItem('gh-myreceipts.preferences.v1')).toContain('Andere Vorgabe')
+})
+
+test('does not export an appearance changed in another tab', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
+  savePreferences({ ...createDefaultPreferences(), appearance: 'dark' })
+  fireEvent.click(screen.getByRole('button', { name: 'Sicherung exportieren' }))
+  expect(screen.getByRole('alert').textContent).toContain('zwischenzeitlich geändert')
+  expect(URL.createObjectURL).not.toHaveBeenCalled()
+})
+
+test('applies restored appearance when a backup restores missing settings', async () => {
+  const preferences = { ...createDefaultPreferences(), appearance: 'dark' as const }
+  const imported = { ...createOpenRequest(), billingOffice: 'GH AA' }
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
+  const file = new File([serializeBackup(preferences, [imported])], 'backup.json')
+  fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
+  expect((await screen.findByRole('status')).textContent).toContain('Vorgaben wurden übernommen')
+  expect(document.documentElement.dataset.appearance).toBe('dark')
+  expect((screen.getByLabelText('Erscheinungsbild') as HTMLSelectElement).value).toBe('dark')
 })
 
 test('offers a local backup with a warning about sensitive and synchronized files', () => {
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
   render(<App />)
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   expect(screen.getByText(/Cloud-Synchronisierung/)).toBeTruthy()
   expect(screen.getByText(/Browserdaten können verloren gehen/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Sicherung exportieren' }))
@@ -48,7 +122,7 @@ test('offers a local backup with a warning about sensitive and synchronized file
 
 test('does not export stale settings changed in another tab', () => {
   render(<App />)
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   savePreferences({ ...createDefaultPreferences(), applicantName: 'Neue Vorgabe' })
   fireEvent.click(screen.getByRole('button', { name: 'Sicherung exportieren' }))
   expect(screen.getByRole('alert').textContent).toContain('zwischenzeitlich geändert')
@@ -70,7 +144,7 @@ test('asks before merging an imported request and blocks PDFs with more than ten
   }
   saveOpenRequests([existing])
   render(<App />)
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   const file = new File([serializeBackup(createDefaultPreferences(), [imported])], 'backup.json', { type: 'application/json' })
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
 
@@ -99,7 +173,7 @@ test('skips an outdated conflicting request without changing the existing reques
   const imported = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Max Muster' }
   saveOpenRequests([existing])
   render(<App />)
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   const file = new File([serializeBackup(createDefaultPreferences(), [imported])], 'backup.json')
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   await screen.findByText(/Ist der zu importierende Antrag noch aktuell/)
@@ -114,7 +188,7 @@ test('replaces a conflicting request only after the user chooses to replace it',
   const imported = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Max Muster', email: 'max@example.test' }
   saveOpenRequests([existing])
   render(<App />)
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   const file = new File([serializeBackup(createDefaultPreferences(), [imported])], 'backup.json')
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   await screen.findByText(/Ist der zu importierende Antrag noch aktuell/)
@@ -139,7 +213,7 @@ test('cancelling an import leaves even staged non-conflicting requests unchanged
   const conflict = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Max Muster' }
   saveOpenRequests([existing])
   render(<App />)
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   const file = new File([serializeBackup(createDefaultPreferences(), [free, conflict])], 'backup.json')
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   await screen.findByText(/Ist der zu importierende Antrag noch aktuell/)
@@ -155,7 +229,7 @@ test('aborts an import if another tab changes data while a conflict is being res
   const newer = { ...createOpenRequest(), billingOffice: 'GH DON', applicantName: 'Anderer Tab' }
   saveOpenRequests([existing])
   render(<App />)
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   const file = new File([serializeBackup(createDefaultPreferences(), [imported])], 'backup.json')
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   await screen.findByText(/Ist der zu importierende Antrag noch aktuell/)
@@ -170,7 +244,7 @@ test('rejects invalid backups without changing existing requests', async () => {
   const existing = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Erika Muster' }
   saveOpenRequests([existing])
   render(<App />)
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), {
     target: { files: [new File(['not a backup'], 'backup.json', { type: 'application/json' })] },
   })
@@ -186,7 +260,7 @@ test('reports file reader startup failure and lets the user retry', () => {
     }
   })
   render(<App />)
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   const file = new File(['{}'], 'backup.json')
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   expect(screen.getByRole('alert').textContent).toContain('nicht gelesen')
@@ -198,7 +272,7 @@ test('locks preference editing if import rollback fails until settings are reloa
   const imported = { ...createOpenRequest(), billingOffice: 'GH AA' }
   const preferences = { ...createDefaultPreferences(), applicantName: 'Max Muster' }
   render(<App />)
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   const setItem = Storage.prototype.setItem
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
     if (key === 'gh-myreceipts.open-requests.v1') throw new Error('Storage unavailable')
@@ -232,7 +306,7 @@ test('warns about unreadable preferences and prevents overwriting them', () => {
   localStorage.setItem('gh-myreceipts.preferences.v1', '{invalid')
   render(<App />)
   expect(screen.getByRole('alert').textContent).toContain('Vorgaben')
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   expect(screen.getByLabelText('Vorgabe Name, Vorname').matches(':disabled')).toBe(true)
   expect(localStorage.getItem('gh-myreceipts.preferences.v1')).toBe('{invalid')
 })
@@ -241,7 +315,7 @@ test('asks before restoring unreadable preferences from a backup', async () => {
   localStorage.setItem('gh-myreceipts.preferences.v1', '{invalid')
   const saved = { ...createDefaultPreferences(), applicantName: 'Erika Muster' }
   render(<App />)
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   const file = new File([serializeBackup(saved, [])], 'backup.json')
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   expect(await screen.findByText(/beschädigten lokalen Vorgaben ersetzen/)).toBeTruthy()
@@ -255,7 +329,7 @@ test('can leave unreadable preferences untouched when importing requests', async
   localStorage.setItem('gh-myreceipts.preferences.v1', '{invalid')
   const imported = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Erika Muster' }
   render(<App />)
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   const file = new File([serializeBackup(createDefaultPreferences(), [imported])], 'backup.json')
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   await screen.findByText(/beschädigten lokalen Vorgaben ersetzen/)
@@ -281,7 +355,7 @@ test('warns when request changes cannot be saved and allows exporting them', () 
   })
   fireEvent.change(screen.getByLabelText('Name, Vorname'), { target: { value: 'Erika Muster' } })
   expect(screen.getByRole('alert').textContent).toContain('nicht gespeichert')
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   expect(screen.getByLabelText('Sicherungsdatei auswählen').matches(':disabled')).toBe(true)
   fireEvent.click(screen.getByRole('button', { name: 'Sicherung exportieren' }))
   expect(URL.createObjectURL).toHaveBeenCalled()
@@ -305,7 +379,7 @@ test('requires confirmation before replacing unreadable requests from a backup',
   localStorage.setItem('gh-myreceipts.open-requests.v1', '{invalid')
   const imported = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Erika Muster' }
   render(<App />)
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   const file = new File([serializeBackup(createDefaultPreferences(), [imported])], 'backup.json', { type: 'application/json' })
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   expect(await screen.findByText(/beschädigten lokalen Antragsdaten ersetzen/)).toBeTruthy()
@@ -318,7 +392,7 @@ test('requires confirmation before replacing unreadable requests from a backup',
 
 test('reports preference save failures without applying unsaved values', () => {
   render(<App />)
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   const setItem = Storage.prototype.setItem
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
     if (key === 'gh-myreceipts.preferences.v1') throw new Error('Storage unavailable')
@@ -395,7 +469,7 @@ test('applies automatic numbering only to selected requests and new requests', (
   fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH AA' } })
   fireEvent.click(screen.getByRole('button', { name: 'Neuen Antrag erstellen' }))
   fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH DON' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   fireEvent.click(screen.getByRole('checkbox', { name: 'Automatische Belegnummerierung' }))
   fireEvent.click(screen.getAllByRole('checkbox', { name: 'Vorgabe übernehmen' })[0])
   fireEvent.click(screen.getByRole('button', { name: 'Vorgaben übernehmen' }))
@@ -427,7 +501,7 @@ test('imports a version 1 backup and enables numbering for its legacy requests',
     }],
   }
   render(<App />)
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   const file = new File([JSON.stringify(legacy)], 'legacy.json')
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   expect((await screen.findByRole('status')).textContent).toContain('1 hinzugefügt')
@@ -486,7 +560,7 @@ test('invalidates an existing PDF preview only after confirmed renumbering', asy
 
 test('does not export stale automatic numbering settings changed in another tab', () => {
   render(<App />)
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   savePreferences({ ...createDefaultPreferences(), automaticReceiptNumbering: false })
   fireEvent.click(screen.getByRole('button', { name: 'Sicherung exportieren' }))
   expect(screen.getByRole('alert').textContent).toContain('zwischenzeitlich geändert')
@@ -533,7 +607,7 @@ test('clears a conflicting office and explains the conflict when applying prefer
   fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH AA' } })
   fireEvent.click(screen.getByRole('button', { name: 'Neuen Antrag erstellen' }))
   fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH DON' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   fireEvent.change(screen.getByLabelText('Vorgabe Name, Vorname'), { target: { value: 'Erika Muster' } })
   fireEvent.change(screen.getByLabelText('Vorgabe Abrechnungsstelle'), { target: { value: 'GH AA' } })
   fireEvent.click(screen.getAllByRole('checkbox', { name: 'Vorgabe übernehmen' })[1])
@@ -586,7 +660,7 @@ test('reports missing name and billing office separately in one attempt', () => 
 test('shows and applies applicant preferences to selected open requests', () => {
   cleanup()
   render(<App />)
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   fireEvent.change(screen.getByLabelText('Vorgabe Name, Vorname'), {
     target: { value: 'Erika Muster' },
   })
@@ -615,7 +689,7 @@ test('invalidates an existing PDF preview after applying preferences', async () 
   fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
   await waitFor(() => expect(screen.getByTitle('PDF-Vorschau')).toBeTruthy())
 
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   fireEvent.change(screen.getByLabelText('Vorgabe Name, Vorname'), { target: { value: 'Max Muster' } })
   fireEvent.click(screen.getByRole('checkbox', { name: 'Vorgabe übernehmen' }))
   fireEvent.click(screen.getByRole('button', { name: 'Vorgaben übernehmen' }))
@@ -640,7 +714,7 @@ test('does not show a PDF generated from data changed during generation', async 
   fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
   await waitFor(() => expect(createReimbursementPdf).toHaveBeenCalled())
 
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   fireEvent.change(screen.getByLabelText('Vorgabe Name, Vorname'), { target: { value: 'Max Muster' } })
   fireEvent.click(screen.getByRole('checkbox', { name: 'Vorgabe übernehmen' }))
   fireEvent.click(screen.getByRole('button', { name: 'Vorgaben übernehmen' }))
@@ -654,8 +728,8 @@ test('opens configuration on a separate page and returns to the request', () => 
   cleanup()
   render(<App />)
   fireEvent.change(screen.getByLabelText('Name, Vorname'), { target: { value: 'Erika Muster' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
-  expect(screen.getByRole('heading', { name: 'Konfiguration und Vorgaben' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
+  expect(screen.getByRole('heading', { name: 'Einstellungen' })).toBeTruthy()
   expect(screen.queryByLabelText('Name, Vorname')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
   expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Erika Muster')
@@ -713,13 +787,13 @@ test('restores saved receipts in compact form', () => {
 test('follows browser history between the request and configuration', () => {
   cleanup()
   render(<App />)
-  fireEvent.click(screen.getByRole('button', { name: 'Konfiguration' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   window.history.replaceState(null, '', window.location.pathname)
   fireEvent.popState(window)
   expect(screen.getByLabelText('Name, Vorname')).toBeTruthy()
   window.history.replaceState(null, '', '#konfiguration')
   fireEvent.popState(window)
-  expect(screen.getByRole('heading', { name: 'Konfiguration und Vorgaben' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Einstellungen' })).toBeTruthy()
 })
 
 test('collapses and expands applicant details without losing values', () => {
@@ -732,6 +806,63 @@ test('collapses and expands applicant details without losing values', () => {
   expect(screen.queryByLabelText('Name, Vorname')).toBeNull()
   fireEvent.click(toggle)
   expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Erika Muster')
+})
+
+test('collapses receipt controls independently while keeping the total and edits', async () => {
+  render(<App />)
+  fireEvent.change(screen.getByLabelText('Name, Vorname'), { target: { value: 'Erika Muster' } })
+  fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH AA' } })
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Spende - Verzicht auf Erstattung' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
+  fireEvent.change(screen.getByLabelText('Datum'), { target: { value: '22.12.2026' } })
+  fireEvent.change(screen.getByLabelText('Beschreibung'), { target: { value: 'Testmaterial' } })
+  fireEvent.change(screen.getByLabelText('Betrag'), { target: { value: '12,34' } })
+
+  const receipts = screen.getByRole('button', { name: /Belege.*Gesamtbetrag: 12,34 €/ })
+  expect(receipts.getAttribute('aria-expanded')).toBe('true')
+  fireEvent.click(receipts)
+  expect(receipts.getAttribute('aria-expanded')).toBe('false')
+  expect(screen.queryByRole('button', { name: 'Beleg hinzufügen' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Belege neu nummerieren' })).toBeNull()
+  expect(screen.queryByLabelText('Beschreibung')).toBeNull()
+  expect(screen.getByLabelText('Name, Vorname')).toBeTruthy()
+  expect(receipts.textContent).toContain('Gesamtbetrag: 12,34 €')
+
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+  await waitFor(() => expect(createReimbursementPdf).toHaveBeenCalled())
+  fireEvent.click(receipts)
+  expect((screen.getByLabelText('Beschreibung') as HTMLInputElement).value).toBe('Testmaterial')
+  expect(screen.getByRole('button', { name: 'Beleg hinzufügen' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Belege neu nummerieren' })).toBeTruthy()
+})
+
+test('keeps duplicate receipt warnings visible when the receipt section is collapsed', () => {
+  const request = {
+    ...createOpenRequest(),
+    receipts: ['1', '1'].map((number, index) => ({
+      id: `receipt-${index}`, number, date: '', description: '', amount: '1,00',
+    })),
+  }
+  saveOpenRequests([request])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: /Belege.*Gesamtbetrag/ }))
+  expect(screen.getByText(/Belegnummern sind mehrfach/)).toBeTruthy()
+})
+
+test('updates the collapsed receipt total when switching requests', () => {
+  const first = {
+    ...createOpenRequest(), billingOffice: 'GH AA',
+    receipts: [{ id: 'first', number: '1', date: '', description: '', amount: '1,00' }],
+  }
+  const second = {
+    ...createOpenRequest(), billingOffice: 'GH DON',
+    receipts: [{ id: 'second', number: '1', date: '', description: '', amount: '2,50' }],
+  }
+  saveOpenRequests([first, second])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: /Belege.*Gesamtbetrag/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'GH DON' }))
+  expect(screen.getByRole('button', { name: /Belege.*Gesamtbetrag: 2,50 €/ }).getAttribute('aria-expanded')).toBe('false')
 })
 
 test('switches the PDF preview with the selected open request', async () => {

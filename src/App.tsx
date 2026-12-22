@@ -22,6 +22,7 @@ import {
   applyPreferencesToOpenRequests,
   createDefaultPreferences,
   loadPreferences,
+  preferencesEqual,
   savePreferences,
 } from './preferencesStore'
 import type { Preferences } from './preferencesStore'
@@ -83,9 +84,10 @@ export default function App() {
   const [notice, setNotice] = useState('')
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({})
   const [configurationOpen, setConfigurationOpen] = useState(
-    () => window.location.hash === '#konfiguration',
+    () => window.location.hash === '#einstellungen' || window.location.hash === '#konfiguration',
   )
   const [applicantDetailsOpen, setApplicantDetailsOpen] = useState(true)
+  const [receiptsOpen, setReceiptsOpen] = useState(true)
   const [expandedReceiptId, setExpandedReceiptId] = useState<string | null>(null)
   const [adoptionIds, setAdoptionIds] = useState<string[]>([])
   const [backupActive, setBackupActive] = useState(false)
@@ -111,6 +113,10 @@ export default function App() {
   useEffect(() => {
     previewUrlsRef.current = previewUrls
   }, [previewUrls])
+
+  useEffect(() => {
+    document.documentElement.dataset.appearance = preferences.appearance
+  }, [preferences.appearance])
 
   const activeRequest = requests.find((request) => request.id === activeRequestId) ?? requests[0]!
   const previewUrl = previewUrls[activeRequest.id] ?? ''
@@ -140,7 +146,9 @@ export default function App() {
   }, [requests, requestsError])
 
   useEffect(() => {
-    const handleNavigation = () => setConfigurationOpen(window.location.hash === '#konfiguration')
+    const handleNavigation = () => setConfigurationOpen(
+      window.location.hash === '#einstellungen' || window.location.hash === '#konfiguration',
+    )
     window.addEventListener('popstate', handleNavigation)
     return () => window.removeEventListener('popstate', handleNavigation)
   }, [])
@@ -208,7 +216,7 @@ export default function App() {
     refreshPreferences()
     setAdoptionIds([])
     setNotice('')
-    window.history.pushState(null, '', '#konfiguration')
+    window.history.pushState(null, '', '#einstellungen')
     setConfigurationOpen(true)
   }
 
@@ -220,6 +228,10 @@ export default function App() {
   const updatePreferences = (changes: Partial<Preferences>) => {
     const nextPreferences = { ...preferences, ...changes }
     try {
+      if (!preferencesEqual(loadPreferences(), preferences)) {
+        setPreferencesError('Die Einstellungen wurden zwischenzeitlich geändert. Öffne die Einstellungen erneut, bevor du sie änderst.')
+        return
+      }
       savePreferences(nextPreferences)
       setPreferences(nextPreferences)
     } catch {
@@ -379,6 +391,15 @@ export default function App() {
     }
   }
 
+  const settingsButton = (
+    <button type="button" className="settings-button" onClick={openConfiguration} aria-label="Einstellungen" title="Einstellungen">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="3" />
+        <path d="M10 2h4l.4 2.1 1.7.7 1.8-1.2 2.8 2.8-1.2 1.8.7 1.7 2.1.4v4l-2.1.4-.7 1.7 1.2 1.8-2.8 2.8-1.8-1.2-1.7.7-.4 2.1h-4l-.4-2.1-1.7-.7-1.8 1.2-2.8-2.8 1.2-1.8-.7-1.7L2 14v-4l2.1-.4.7-1.7-1.2-1.8 2.8-2.8 1.8 1.2 1.7-.7z" />
+      </svg>
+    </button>
+  )
+
   return (
     <main>
       <h1>GH MyReceipts</h1>
@@ -396,7 +417,26 @@ export default function App() {
           <button type="button" onClick={closeConfiguration} disabled={backupActive}>
             <span aria-hidden="true">← </span>Zurück zum Antrag
           </button>
-          <h2>Konfiguration und Vorgaben</h2>
+          <h2>Einstellungen</h2>
+          <label>
+            Erscheinungsbild
+            <select
+              value={preferences.appearance}
+              disabled={Boolean(preferencesError) || backupActive}
+              onChange={(event) => {
+                const value = event.target.value
+                if (value === 'system' || value === 'light' || value === 'dark') {
+                  updatePreferences({ appearance: value })
+                } else {
+                  setPreferencesError('Das ausgewählte Erscheinungsbild ist ungültig. Öffne die Einstellungen erneut.')
+                }
+              }}
+            >
+              <option value="system">Systemeinstellung</option>
+              <option value="light">Hell</option>
+              <option value="dark">Dunkel</option>
+            </select>
+          </label>
           <fieldset className="configuration-fields" disabled={Boolean(preferencesError) || backupActive || Boolean(requestsError)}>
           <label>
             Vorgabe Name, Vorname
@@ -474,12 +514,12 @@ export default function App() {
             onBusyChange={setBackupActive}
             onImported={completeBackupImport}
             onPreferencesUncertain={() => setPreferencesError(
-              'Die Vorgaben müssen neu geladen werden. Öffne die Konfiguration erneut, bevor du sie änderst.',
+              'Die Vorgaben müssen neu geladen werden. Öffne die Einstellungen erneut, bevor du sie änderst.',
             )}
           />
         </section>
       ) : requestsError ? (
-        <button type="button" onClick={openConfiguration}>Konfiguration</button>
+        settingsButton
       ) : (
       <>
       <aside>
@@ -499,19 +539,23 @@ export default function App() {
         ))}
         <button type="button" onClick={createRequest}>Neuen Antrag erstellen</button>
         <button type="button" onClick={deleteRequest}>Antrag löschen</button>
-        <button type="button" onClick={openConfiguration}>Konfiguration</button>
+        {settingsButton}
       </aside>
       <form onSubmit={submit} noValidate>
+        <section className="form-section">
+        <h2 className="form-section-heading">
         <button
           type="button"
+          className="form-section-toggle"
           aria-expanded={applicantDetailsOpen}
           aria-controls={applicantDetailsOpen ? 'applicant-details' : undefined}
           onClick={() => setApplicantDetailsOpen(!applicantDetailsOpen)}
         >
-          <span aria-hidden="true">{applicantDetailsOpen ? '▾' : '▸'} </span>Antragsdaten
+          <span><span aria-hidden="true">{applicantDetailsOpen ? '▾' : '▸'} </span>Antragsdaten</span>
         </button>
+        </h2>
         {applicantDetailsOpen && (
-        <div id="applicant-details" className="applicant-details">
+        <div id="applicant-details" className="form-section-content applicant-details">
         <label>
           Abrechnungsstelle
           <select
@@ -563,7 +607,28 @@ export default function App() {
         </label>
         </div>
         )}
+        </section>
 
+        <section className="form-section">
+        <h2 className="form-section-heading">
+        <button
+          type="button"
+          className="form-section-toggle"
+          aria-expanded={receiptsOpen}
+          aria-controls={receiptsOpen ? 'receipt-section' : undefined}
+          onClick={() => setReceiptsOpen(!receiptsOpen)}
+        >
+          <span><span aria-hidden="true">{receiptsOpen ? '▾' : '▸'} </span>Belege</span>
+          <span className="form-section-total">
+            Gesamtbetrag: {formatReceiptAmount(String(calculateReceiptTotal(activeRequest.receipts)))} €
+          </span>
+        </button>
+        </h2>
+        {hasDuplicateReceiptNumbers(activeRequest.receipts) && (
+          <p role="status" className="form-section-warning">Belegnummern sind mehrfach vergeben. Das PDF kann trotzdem erzeugt werden.</p>
+        )}
+        {receiptsOpen && (
+        <div id="receipt-section" className="form-section-content">
         {activeRequest.receipts.map((receipt, index) => (
           <section className="receipt" key={receipt.id}>
             <div className="receipt-row">
@@ -640,14 +705,6 @@ export default function App() {
           </section>
         ))}
 
-        {hasDuplicateReceiptNumbers(activeRequest.receipts) && (
-          <p role="status">Belegnummern sind mehrfach vergeben. Das PDF kann trotzdem erzeugt werden.</p>
-        )}
-        <p>
-          Gesamtbetrag: {formatReceiptAmount(
-            String(calculateReceiptTotal(activeRequest.receipts)),
-          )} €
-        </p>
         <p>Automatische Belegnummerierung für diesen Antrag: {activeRequest.automaticReceiptNumbering ? 'aktiviert' : 'deaktiviert'}</p>
         <button
           type="button"
@@ -659,6 +716,9 @@ export default function App() {
         <button type="button" onClick={renumberReceipts} disabled={activeRequest.receipts.length === 0}>
           Belege neu nummerieren
         </button>
+        </div>
+        )}
+        </section>
 
         {error && <p role="alert">{error}</p>}
         <button type="submit">PDF erzeugen</button>
