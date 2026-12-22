@@ -2,6 +2,7 @@ import {
   getStoredPreferencesSnapshot,
   createDefaultPreferences,
   parsePreferences,
+  preferencesEqual,
   restoreStoredPreferencesSnapshot,
   savePreferences,
 } from './preferencesStore'
@@ -43,12 +44,7 @@ export function assertPreferencesMatchStorage(snapshot: BackupStorageSnapshot, p
     const stored = snapshot.preferences === null
       ? createDefaultPreferences()
       : parsePreferences(JSON.parse(snapshot.preferences))
-    if (stored.applicantName === preferences.applicantName
-      && stored.email === preferences.email
-      && stored.iban === preferences.iban
-      && stored.donationWaiver === preferences.donationWaiver
-      && stored.billingOffice === preferences.billingOffice
-      && stored.automaticReceiptNumbering === preferences.automaticReceiptNumbering) return
+    if (preferencesEqual(stored, preferences)) return
   } catch {
     // The error below also covers invalid storage.
   }
@@ -68,7 +64,7 @@ export function hasUnreadablePreferences(snapshot: BackupStorageSnapshot): boole
 export function serializeBackup(preferences: Preferences, requests: OpenRequest[]): string {
   const serialized = JSON.stringify({
     format: 'gh-myreceipts-backup',
-    version: 2,
+    version: 3,
     preferences,
     requests,
   }, null, 2)
@@ -87,7 +83,8 @@ export function parseBackup(serialized: string): Backup {
     throw new Error('Die Sicherungsdatei ist ungültig.')
   }
   const backup = value as Record<string, unknown>
-  if (backup.format !== 'gh-myreceipts-backup' || (backup.version !== 1 && backup.version !== 2)) {
+  if (backup.format !== 'gh-myreceipts-backup'
+    || (backup.version !== 1 && backup.version !== 2 && backup.version !== 3)) {
     throw new Error('Das Format oder die Version der Sicherungsdatei wird nicht unterstützt.')
   }
   if (Object.keys(backup).some((key) => !['format', 'version', 'preferences', 'requests'].includes(key))) {
@@ -101,7 +98,7 @@ export function parseBackup(serialized: string): Backup {
   if (requiredKeys.some((key) => !Object.hasOwn(backup.preferences!, key))) {
     throw new Error('Die Sicherungsdatei enthält unvollständige Vorgaben.')
   }
-  if (backup.version === 2 && (
+  if ((backup.version === 2 || backup.version === 3) && (
     !Object.hasOwn(backup.preferences, 'automaticReceiptNumbering')
     || !Array.isArray(backup.requests)
     || backup.requests.some((request: unknown) =>
@@ -109,6 +106,9 @@ export function parseBackup(serialized: string): Backup {
       || !Object.hasOwn(request, 'automaticReceiptNumbering'))
   )) {
     throw new Error('Die Sicherungsdatei enthält unvollständige Einstellungen zur Belegnummerierung.')
+  }
+  if (backup.version === 3 && !Object.hasOwn(backup.preferences, 'appearance')) {
+    throw new Error('Die Sicherungsdatei enthält kein Erscheinungsbild.')
   }
   try {
     return {

@@ -1,6 +1,8 @@
 import { billingOffices } from './requestStore'
 import type { OpenRequest } from './requestStore'
 
+export type Appearance = 'system' | 'light' | 'dark'
+
 export type Preferences = {
   applicantName: string
   email: string
@@ -8,6 +10,7 @@ export type Preferences = {
   donationWaiver: boolean
   billingOffice: string
   automaticReceiptNumbering: boolean
+  appearance: Appearance
 }
 
 const STORAGE_KEY = 'gh-myreceipts.preferences.v1'
@@ -42,6 +45,10 @@ export function parsePreferences(parsed: unknown): Preferences {
     && typeof values.automaticReceiptNumbering !== 'boolean') {
     throw new Error('Invalid preferences')
   }
+  if (values.appearance !== undefined
+    && values.appearance !== 'system' && values.appearance !== 'light' && values.appearance !== 'dark') {
+    throw new Error('Invalid preferences')
+  }
   if (typeof values.billingOffice === 'string' && values.billingOffice
     && !billingOffices.some((office) => office === values.billingOffice)) {
     throw new Error('Invalid preferences')
@@ -54,6 +61,7 @@ export function parsePreferences(parsed: unknown): Preferences {
     donationWaiver: typeof values.donationWaiver === 'boolean' ? values.donationWaiver : defaults.donationWaiver,
     automaticReceiptNumbering: typeof values.automaticReceiptNumbering === 'boolean'
       ? values.automaticReceiptNumbering : defaults.automaticReceiptNumbering,
+    appearance: values.appearance ?? defaults.appearance,
   }
 }
 
@@ -64,8 +72,19 @@ export function createDefaultPreferences(): Preferences {
     iban: '',
     donationWaiver: false,
     automaticReceiptNumbering: true,
+    appearance: 'system',
     billingOffice: '',
   }
+}
+
+export function preferencesEqual(left: Preferences, right: Preferences): boolean {
+  return left.applicantName === right.applicantName
+    && left.email === right.email
+    && left.iban === right.iban
+    && left.donationWaiver === right.donationWaiver
+    && left.billingOffice === right.billingOffice
+    && left.automaticReceiptNumbering === right.automaticReceiptNumbering
+    && left.appearance === right.appearance
 }
 
 export function savePreferences(preferences: Preferences): void {

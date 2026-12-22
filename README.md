@@ -5,8 +5,8 @@ An application for preparing Gospelhouse expense reimbursement requests.
 ## Bedienung
 
 1. Wähle eine Abrechnungsstelle und gib Name, Vorname und gegebenenfalls E-Mail und IBAN ein.
-2. Klappe die Antragsdaten bei Bedarf über „Antragsdaten“ ein oder aus.
-3. Füge bis zu zehn Belege hinzu und gib jeweils Belegnummer, Datum, Beschreibung und Betrag ein.
+2. Klappe „Antragsdaten“ und „Belege“ bei Bedarf unabhängig voneinander ein oder aus.
+3. Füge im Bereich „Belege“ bis zu zehn Belege hinzu und gib jeweils Belegnummer, Datum, Beschreibung und Betrag ein.
 4. Wähle „PDF erzeugen“, um eine Vorschau und einen Download des PDFs zu erhalten.
 
 Das obere Feld „Belegnummer“ und die Felder ab „Zahlungsfreigabe“ bleiben im PDF unausgefüllt.
@@ -15,15 +15,17 @@ Das obere Feld „Belegnummer“ und die Felder ab „Zahlungsfreigabe“ bleibe
 
 Offene Anträge werden lokal im Browser gespeichert. Mit „Neuen Antrag erstellen“ kannst du weitere Anträge anlegen und über die Liste zwischen ihnen wechseln.
 
-Ein neuer Beleg öffnet sich zur Eingabe. Änderungen werden automatisch gespeichert. Tippe auf die Belegzeile, um die Eingabe ein- oder auszuklappen. Beim Öffnen eines anderen Belegs klappt die Eingabe ebenfalls zu. Das Papierkorbsymbol löscht den jeweiligen Beleg. Der Gesamtbetrag wird automatisch berechnet.
+Ein neuer Beleg öffnet sich zur Eingabe. Änderungen werden automatisch gespeichert. Tippe auf die Belegzeile, um die Eingabe ein- oder auszuklappen. Beim Öffnen eines anderen Belegs klappt die Eingabe ebenfalls zu. Das Papierkorbsymbol löscht den jeweiligen Beleg. Der automatisch berechnete Gesamtbetrag bleibt auch bei zugeklapptem Belegbereich sichtbar.
 
 Die automatische Belegnummerierung ist zunächst aktiviert und beginnt pro Antrag bei 1. Neue Belege erhalten die nächste Nummer nach der höchsten vorhandenen positiven ganzzahligen Nummer; andere Nummern werden dabei nicht berücksichtigt. Du kannst jede Nummer ändern. Gelöschte Belege hinterlassen Lücken. Mit „Belege neu nummerieren“ kannst du nach Bestätigung alle Nummern des aktuellen Antrags in ihrer Reihenfolge ab 1 überschreiben.
 
 Gleiche Belegnummern werden angezeigt, verhindern aber nicht die PDF-Erzeugung. Äußere Leerzeichen werden beim Vergleich ignoriert; `1` und `01` gelten als unterschiedlich.
 
-### Konfiguration
+### Einstellungen
 
-Über „Konfiguration“ gelangst du auf eine eigene Seite. Dort werden Vorgaben für Name, E-Mail, IBAN, Spendenverzicht und Abrechnungsstelle lokal gespeichert. Wähle offene Anträge aus und übernimm die Vorgaben mit „Vorgaben übernehmen“. Mit „Zurück zum Antrag“ kehrst du zum Formular zurück.
+Über das Zahnradsymbol „Einstellungen“ gelangst du auf eine eigene Seite. Unter „Erscheinungsbild“ kannst du zwischen „Systemeinstellung“, „Hell“ und „Dunkel“ wählen. Standard ist die Systemeinstellung; die Änderung gilt sofort für die gesamte App und wird lokal gespeichert.
+
+Dort werden auch Vorgaben für Name, E-Mail, IBAN, Spendenverzicht und Abrechnungsstelle lokal gespeichert. Wähle offene Anträge aus und übernimm die Vorgaben mit „Vorgaben übernehmen“. Mit „Zurück zum Antrag“ kehrst du zum Formular zurück.
 
 Neue Anträge erhalten die gespeicherten Vorgaben automatisch. Ist die vorgegebene Abrechnungsstelle bereits einem anderen offenen Antrag zugeordnet, bleibt sie beim neuen Antrag oder bei der Übernahme in einen anderen Antrag leer; die übrigen Vorgaben werden übernommen. Wähle dann eine freie Abrechnungsstelle. Nach der Übernahme musst du eine zuvor erzeugte PDF-Vorschau erneut erzeugen.
 
@@ -33,7 +35,7 @@ Wenn gespeicherte Vorgaben nicht gelesen oder Änderungen nicht gespeichert werd
 
 ### Datensicherung
 
-Unter „Konfiguration“ → „Datensicherung“ kannst du Anträge und Vorgaben als JSON-Datei exportieren und eine solche Datei wieder importieren. Die Datei enthält persönliche Daten und IBANs **unverschlüsselt**. Wähle den Speicherort sorgfältig: Das Betriebssystem oder eine Cloud-Synchronisierung kann die Datei auf andere Geräte oder Server kopieren. Browserdaten können gelöscht werden oder verloren gehen; eine Sicherung garantiert keine dauerhafte Aufbewahrung.
+Unter „Einstellungen“ → „Datensicherung“ kannst du Anträge und Einstellungen als JSON-Datei exportieren und eine solche Datei wieder importieren. Die Datei enthält persönliche Daten und IBANs **unverschlüsselt**. Wähle den Speicherort sorgfältig: Das Betriebssystem oder eine Cloud-Synchronisierung kann die Datei auf andere Geräte oder Server kopieren. Browserdaten können gelöscht werden oder verloren gehen; eine Sicherung garantiert keine dauerhafte Aufbewahrung.
 
 Beim Import bleiben vorhandene Vorgaben unverändert. Neue Anträge werden ergänzt. Trifft ein gesicherter Antrag auf dieselbe Antrags-ID oder Abrechnungsstelle, kannst du ihn auslassen, den vorhandenen Antrag ersetzen oder beide zusammenführen. Beim Zusammenführen bleiben die vorhandenen Antragsdaten und Belege mit gleicher ID erhalten; andere Belege werden ergänzt. Die Entscheidungen werden erst nach Abschluss aller Konflikte gespeichert. Ein Import kann vorher abgebrochen werden.
 
@@ -43,7 +45,7 @@ Kann die App lokale Anträge oder Vorgaben nicht lesen, bleiben die ursprünglic
 
 Eine Unterschrift wird noch nicht unterstützt und ist deshalb nicht Bestandteil der Sicherung. iPhone und iPad sind bisher nicht auf Geräten getestet.
 
-Sicherungen aus Version 0.4.0 bleiben importierbar; für sie ist die automatische Belegnummerierung zunächst aktiviert. Neue Sicherungen enthalten die Nummerierungseinstellung und können von älteren App-Versionen nicht importiert werden.
+Sicherungen aus Version 0.4.0 und 0.5.0 bleiben importierbar. Fehlt das Erscheinungsbild, gilt zunächst die Systemeinstellung; bei Sicherungen aus Version 0.4.0 ist auch die automatische Belegnummerierung zunächst aktiviert. Neue Sicherungen enthalten das Erscheinungsbild und können von älteren App-Versionen nicht importiert werden.
 
 
 ## Development

@@ -22,6 +22,13 @@ describe('preferences', () => {
   test('reports invalid preference field types', () => {
     localStorage.setItem('gh-myreceipts.preferences.v1', '{"billingOffice":42}')
     expect(() => loadPreferences()).toThrow()
+    localStorage.setItem('gh-myreceipts.preferences.v1', '{"appearance":"invalid"}')
+    expect(() => loadPreferences()).toThrow()
+  })
+
+  test('uses the system appearance for settings saved before appearance was supported', () => {
+    localStorage.setItem('gh-myreceipts.preferences.v1', '{"applicantName":"Erika Muster"}')
+    expect(loadPreferences().appearance).toBe('system')
   })
 
   test('restores legacy preferences with automatic numbering enabled and rejects invalid settings', () => {
