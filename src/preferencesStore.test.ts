@@ -38,6 +38,39 @@ describe('preferences', () => {
     expect(() => loadPreferences()).toThrow()
   })
 
+  test('migrates old settings and rejects malformed date and section settings', () => {
+    localStorage.setItem('gh-myreceipts.preferences.v1', '{}')
+    expect(loadPreferences()).toMatchObject({
+      dateFormat: 'german', applicantDetailsInitiallyOpen: true, receiptsInitiallyOpen: true,
+    })
+    for (const setting of [
+      { dateFormat: 'other' },
+      { applicantDetailsInitiallyOpen: 'yes' },
+      { receiptsInitiallyOpen: 0 },
+    ]) {
+      localStorage.setItem('gh-myreceipts.preferences.v1', JSON.stringify(setting))
+      expect(() => loadPreferences()).toThrow()
+    }
+  })
+
+  test('converts only valid dates in selected requests when adopting date preferences', () => {
+    const first = {
+      ...createOpenRequest(),
+      receipts: ['29.02.2024', '31.02.2024', 'unvollständig'].map((date, index) => ({
+        id: String(index), number: String(index), date, description: '', amount: '',
+      })),
+    }
+    const second = { ...createOpenRequest(), receipts: first.receipts }
+    const updated = applyPreferencesToOpenRequests([first, second], [first.id], {
+      ...createDefaultPreferences(), dateFormat: 'iso',
+    })
+    expect(updated[0].dateFormat).toBe('iso')
+    expect(updated[0].receipts.map((receipt) => receipt.date)).toEqual([
+      '2024-02-29', '31.02.2024', 'unvollständig',
+    ])
+    expect(updated[1]).toEqual(second)
+  })
+
   test('stores and loads default applicant values locally', () => {
     savePreferences({
       ...createDefaultPreferences(),

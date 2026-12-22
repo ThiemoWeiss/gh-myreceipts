@@ -84,6 +84,20 @@ describe('open request storage', () => {
     expect(loadOpenRequests()[0].automaticReceiptNumbering).toBe(true)
   })
 
+  test('migrates legacy requests without losing unclear dates', () => {
+    const request = createOpenRequest()
+    const { dateFormat: _, ...legacy } = request
+    localStorage.setItem('gh-myreceipts.open-requests.v1', JSON.stringify([{
+      ...legacy,
+      receipts: ['2024-02-29', '29.02.2023', 'offen'].map((date, index) => ({
+        id: String(index), number: '', date, description: '', amount: '',
+      })),
+    }]))
+    const loaded = loadOpenRequests()[0]
+    expect(loaded.dateFormat).toBe('german')
+    expect(loaded.receipts.map((receipt) => receipt.date)).toEqual(['29.02.2024', '29.02.2023', 'offen'])
+  })
+
   test('finds the next number after numeric values without losing integer precision', () => {
     const receipts = ['01', 'B-10', '', '9007199254740993'].map((number, index) => ({
       id: String(index), number, date: '', description: '', amount: '',

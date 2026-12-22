@@ -1,3 +1,6 @@
+import { formatDate, isDateFormat } from './dateFormat'
+import type { DateFormat } from './dateFormat'
+
 export type Receipt = {
   id: string
   number: string
@@ -14,6 +17,7 @@ export type OpenRequest = {
   donationWaiver: boolean
   billingOffice: string
   automaticReceiptNumbering: boolean
+  dateFormat: DateFormat
   status: 'open'
   receipts: Receipt[]
 }
@@ -47,6 +51,7 @@ export function createOpenRequest(): OpenRequest {
     donationWaiver: false,
     billingOffice: '',
     automaticReceiptNumbering: true,
+    dateFormat: 'german',
     status: 'open',
     receipts: [],
   }
@@ -73,7 +78,7 @@ export function parseOpenRequests(value: unknown): OpenRequest[] {
   return value.map((item: unknown): OpenRequest => {
     const request = record(item, [
       'id', 'applicantName', 'email', 'iban', 'donationWaiver', 'billingOffice',
-      'automaticReceiptNumbering', 'status', 'receipts',
+      'automaticReceiptNumbering', 'dateFormat', 'status', 'receipts',
     ])
     const id = text(request.id)
     const office = text(request.billingOffice)
@@ -82,10 +87,12 @@ export function parseOpenRequests(value: unknown): OpenRequest[] {
       || typeof request.donationWaiver !== 'boolean'
       || (request.automaticReceiptNumbering !== undefined
         && typeof request.automaticReceiptNumbering !== 'boolean')
+      || (request.dateFormat !== undefined && !isDateFormat(request.dateFormat))
       || !Array.isArray(request.receipts)) {
       throw new Error('Invalid request data')
     }
     requestIds.add(id)
+    const dateFormat = isDateFormat(request.dateFormat) ? request.dateFormat : 'german'
     const receiptIds = new Set<string>()
     const receipts = request.receipts.map((item: unknown) => {
       const receipt = record(item, ['id', 'number', 'date', 'description', 'amount'])
@@ -95,7 +102,7 @@ export function parseOpenRequests(value: unknown): OpenRequest[] {
       return {
         id: receiptId,
         number: text(receipt.number),
-        date: text(receipt.date),
+        date: formatDate(text(receipt.date), dateFormat),
         description: text(receipt.description),
         amount: text(receipt.amount),
       }
@@ -108,6 +115,7 @@ export function parseOpenRequests(value: unknown): OpenRequest[] {
       donationWaiver: request.donationWaiver,
       billingOffice: office,
       automaticReceiptNumbering: request.automaticReceiptNumbering ?? true,
+      dateFormat,
       status: 'open',
       receipts,
     }

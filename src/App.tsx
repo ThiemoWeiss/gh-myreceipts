@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createReimbursementPdf } from './pdf'
 import { BackupSection } from './BackupSection'
+import { currentDateExample, formatDate, isDateFormat, isValidDate } from './dateFormat'
 import type { ReimbursementData } from './pdf'
 import {
   addReceipt,
@@ -86,8 +87,8 @@ export default function App() {
   const [configurationOpen, setConfigurationOpen] = useState(
     () => window.location.hash === '#einstellungen' || window.location.hash === '#konfiguration',
   )
-  const [applicantDetailsOpen, setApplicantDetailsOpen] = useState(true)
-  const [receiptsOpen, setReceiptsOpen] = useState(true)
+  const [applicantDetailsOpen, setApplicantDetailsOpen] = useState(initialPreferences.value.applicantDetailsInitiallyOpen)
+  const [receiptsOpen, setReceiptsOpen] = useState(initialPreferences.value.receiptsInitiallyOpen)
   const [expandedReceiptId, setExpandedReceiptId] = useState<string | null>(null)
   const [adoptionIds, setAdoptionIds] = useState<string[]>([])
   const [backupActive, setBackupActive] = useState(false)
@@ -119,6 +120,9 @@ export default function App() {
   }, [preferences.appearance])
 
   const activeRequest = requests.find((request) => request.id === activeRequestId) ?? requests[0]!
+  const invalidDateIds = new Set(activeRequest.receipts
+    .filter((receipt) => receipt.date && !isValidDate(receipt.date))
+    .map((receipt) => receipt.id))
   const previewUrl = previewUrls[activeRequest.id] ?? ''
   const usedBillingOffices = new Set(
     requests
@@ -146,12 +150,17 @@ export default function App() {
   }, [requests, requestsError])
 
   useEffect(() => {
-    const handleNavigation = () => setConfigurationOpen(
-      window.location.hash === '#einstellungen' || window.location.hash === '#konfiguration',
-    )
+    const handleNavigation = () => {
+      const settingsOpen = window.location.hash === '#einstellungen' || window.location.hash === '#konfiguration'
+      if (configurationOpen && !settingsOpen) {
+        setApplicantDetailsOpen(preferences.applicantDetailsInitiallyOpen)
+        setReceiptsOpen(preferences.receiptsInitiallyOpen)
+      }
+      setConfigurationOpen(settingsOpen)
+    }
     window.addEventListener('popstate', handleNavigation)
     return () => window.removeEventListener('popstate', handleNavigation)
-  }, [])
+  }, [configurationOpen, preferences.applicantDetailsInitiallyOpen, preferences.receiptsInitiallyOpen])
 
   const invalidatePreview = (requestId: string) => {
     previewRevisions.current[requestId] = (previewRevisions.current[requestId] ?? 0) + 1
@@ -222,6 +231,8 @@ export default function App() {
 
   const closeConfiguration = () => {
     window.history.pushState(null, '', window.location.pathname + window.location.search)
+    setApplicantDetailsOpen(preferences.applicantDetailsInitiallyOpen)
+    setReceiptsOpen(preferences.receiptsInitiallyOpen)
     setConfigurationOpen(false)
   }
 
@@ -372,7 +383,7 @@ export default function App() {
         billingOffice: activeRequest.billingOffice,
         receipts: activeRequest.receipts.map((receipt) => ({
           number: receipt.number,
-          date: receipt.date,
+          date: formatDate(receipt.date, activeRequest.dateFormat),
           description: receipt.description,
           amount: receipt.amount,
         })),
@@ -437,7 +448,42 @@ export default function App() {
               <option value="dark">Dunkel</option>
             </select>
           </label>
+          <label className="donation-waiver-option">
+            <span>Antragsdaten standardmäßig aufgeklappt</span>
+            <input
+              type="checkbox"
+              checked={preferences.applicantDetailsInitiallyOpen}
+              disabled={Boolean(preferencesError) || backupActive}
+              onChange={(event) => updatePreferences({ applicantDetailsInitiallyOpen: event.target.checked })}
+            />
+          </label>
+          <label className="donation-waiver-option">
+            <span>Belege standardmäßig aufgeklappt</span>
+            <input
+              type="checkbox"
+              checked={preferences.receiptsInitiallyOpen}
+              disabled={Boolean(preferencesError) || backupActive}
+              onChange={(event) => updatePreferences({ receiptsInitiallyOpen: event.target.checked })}
+            />
+          </label>
           <fieldset className="configuration-fields" disabled={Boolean(preferencesError) || backupActive || Boolean(requestsError)}>
+          <label>
+            Vorgabe Datumsformat
+            <select
+              value={preferences.dateFormat}
+              onChange={(event) => {
+                if (isDateFormat(event.target.value)) {
+                  updatePreferences({ dateFormat: event.target.value })
+                } else {
+                  setPreferencesError('Das ausgewählte Datumsformat ist ungültig. Öffne die Einstellungen erneut.')
+                }
+              }}
+            >
+              <option value="german">TT.MM.JJJJ ({currentDateExample('german')})</option>
+              <option value="iso">JJJJ-MM-TT ({currentDateExample('iso')})</option>
+            </select>
+          </label>
+          <p>Das Datumsformat gilt für neue Anträge. Bestehende Anträge können es unten übernehmen.</p>
           <label>
             Vorgabe Name, Vorname
             <input
@@ -618,7 +664,7 @@ export default function App() {
           aria-controls={receiptsOpen ? 'receipt-section' : undefined}
           onClick={() => setReceiptsOpen(!receiptsOpen)}
         >
-          <span><span aria-hidden="true">{receiptsOpen ? '▾' : '▸'} </span>Belege</span>
+          <span><span aria-hidden="true">{receiptsOpen ? '▾' : '▸'} </span>Belege </span>
           <span className="form-section-total">
             Gesamtbetrag: {formatReceiptAmount(String(calculateReceiptTotal(activeRequest.receipts)))} €
           </span>
@@ -627,15 +673,20 @@ export default function App() {
         {hasDuplicateReceiptNumbers(activeRequest.receipts) && (
           <p role="status" className="form-section-warning">Belegnummern sind mehrfach vergeben. Das PDF kann trotzdem erzeugt werden.</p>
         )}
+        {invalidDateIds.size > 0 && (
+          <p id="receipt-date-warning" role="status" className="form-section-warning">
+            Ungültige oder nicht eindeutig lesbare Datumsangaben bleiben unverändert. Das PDF kann trotzdem erzeugt werden.
+          </p>
+        )}
         {receiptsOpen && (
         <div id="receipt-section" className="form-section-content">
         {activeRequest.receipts.map((receipt, index) => (
-          <section className="receipt" key={receipt.id}>
+          <section className={`receipt${invalidDateIds.has(receipt.id) ? ' receipt--invalid-date' : ''}`} key={receipt.id}>
             <div className="receipt-row">
               <button
                 type="button"
                 className="receipt-summary"
-                aria-label={`Beleg ${receipt.number || index + 1} ${receipt.date} ${receipt.description} ${receipt.amount} €`}
+                aria-label={`Beleg ${receipt.number || index + 1} ${receipt.date} ${receipt.description} ${receipt.amount} €${invalidDateIds.has(receipt.id) ? ', Ungültiges Datum' : ''}`}
                 aria-expanded={expandedReceiptId === receipt.id}
                 aria-controls={expandedReceiptId === receipt.id ? `receipt-${receipt.id}` : undefined}
                 onClick={() => setExpandedReceiptId(
@@ -674,8 +725,14 @@ export default function App() {
             Datum
             <input
               value={receipt.date}
+              placeholder={activeRequest.dateFormat === 'german' ? 'TT.MM.JJJJ' : 'JJJJ-MM-TT'}
+              aria-invalid={invalidDateIds.has(receipt.id) || undefined}
+              aria-describedby={invalidDateIds.has(receipt.id) ? 'receipt-date-warning' : undefined}
               onChange={(event) => updateActiveReceipt(receipt.id, {
                 date: event.target.value,
+              })}
+              onBlur={(event) => updateActiveReceipt(receipt.id, {
+                date: formatDate(event.target.value, activeRequest.dateFormat),
               })}
             />
           </label>

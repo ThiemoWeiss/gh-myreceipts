@@ -1,5 +1,7 @@
 import { billingOffices } from './requestStore'
 import type { OpenRequest } from './requestStore'
+import { formatDate, isDateFormat } from './dateFormat'
+import type { DateFormat } from './dateFormat'
 
 export type Appearance = 'system' | 'light' | 'dark'
 
@@ -11,6 +13,9 @@ export type Preferences = {
   billingOffice: string
   automaticReceiptNumbering: boolean
   appearance: Appearance
+  dateFormat: DateFormat
+  applicantDetailsInitiallyOpen: boolean
+  receiptsInitiallyOpen: boolean
 }
 
 const STORAGE_KEY = 'gh-myreceipts.preferences.v1'
@@ -49,6 +54,11 @@ export function parsePreferences(parsed: unknown): Preferences {
     && values.appearance !== 'system' && values.appearance !== 'light' && values.appearance !== 'dark') {
     throw new Error('Invalid preferences')
   }
+  if ((values.dateFormat !== undefined && !isDateFormat(values.dateFormat))
+    || (values.applicantDetailsInitiallyOpen !== undefined && typeof values.applicantDetailsInitiallyOpen !== 'boolean')
+    || (values.receiptsInitiallyOpen !== undefined && typeof values.receiptsInitiallyOpen !== 'boolean')) {
+    throw new Error('Invalid preferences')
+  }
   if (typeof values.billingOffice === 'string' && values.billingOffice
     && !billingOffices.some((office) => office === values.billingOffice)) {
     throw new Error('Invalid preferences')
@@ -62,6 +72,9 @@ export function parsePreferences(parsed: unknown): Preferences {
     automaticReceiptNumbering: typeof values.automaticReceiptNumbering === 'boolean'
       ? values.automaticReceiptNumbering : defaults.automaticReceiptNumbering,
     appearance: values.appearance ?? defaults.appearance,
+    dateFormat: isDateFormat(values.dateFormat) ? values.dateFormat : defaults.dateFormat,
+    applicantDetailsInitiallyOpen: values.applicantDetailsInitiallyOpen ?? defaults.applicantDetailsInitiallyOpen,
+    receiptsInitiallyOpen: values.receiptsInitiallyOpen ?? defaults.receiptsInitiallyOpen,
   }
 }
 
@@ -73,6 +86,9 @@ export function createDefaultPreferences(): Preferences {
     donationWaiver: false,
     automaticReceiptNumbering: true,
     appearance: 'system',
+    dateFormat: 'german',
+    applicantDetailsInitiallyOpen: true,
+    receiptsInitiallyOpen: true,
     billingOffice: '',
   }
 }
@@ -85,6 +101,9 @@ export function preferencesEqual(left: Preferences, right: Preferences): boolean
     && left.billingOffice === right.billingOffice
     && left.automaticReceiptNumbering === right.automaticReceiptNumbering
     && left.appearance === right.appearance
+    && left.dateFormat === right.dateFormat
+    && left.applicantDetailsInitiallyOpen === right.applicantDetailsInitiallyOpen
+    && left.receiptsInitiallyOpen === right.receiptsInitiallyOpen
 }
 
 export function savePreferences(preferences: Preferences): void {
@@ -126,6 +145,10 @@ export function applyPreferencesToOpenRequests(
       iban: preferences.iban,
       donationWaiver: preferences.donationWaiver,
       automaticReceiptNumbering: preferences.automaticReceiptNumbering,
+      dateFormat: preferences.dateFormat,
+      receipts: request.receipts.map((receipt) => ({
+        ...receipt, date: formatDate(receipt.date, preferences.dateFormat),
+      })),
       billingOffice: preferences.billingOffice
         ? request.id === officeRecipient?.id ? preferences.billingOffice : ''
         : request.billingOffice,
