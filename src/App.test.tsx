@@ -49,6 +49,98 @@ test('opens Einstellungen with an accessible icon-only button and preserves old 
   expect(screen.getByRole('heading', { name: 'Einstellungen' })).toBeTruthy()
 })
 
+test('applies independent section defaults after settings and on startup, but not request switches', () => {
+  const { unmount } = render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Antragsdaten standardmäßig aufgeklappt' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Belege standardmäßig aufgeklappt' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  expect(screen.getByRole('button', { name: 'Antragsdaten' }).getAttribute('aria-expanded')).toBe('false')
+  const receipts = screen.getByRole('button', { name: /Belege.*Gesamtbetrag/ })
+  expect(receipts.textContent).toMatch(/Belege\s*Gesamtbetrag:/)
+  expect(receipts.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(receipts)
+  fireEvent.click(screen.getByRole('button', { name: 'Neuen Antrag erstellen' }))
+  expect(screen.getByRole('button', { name: /Belege.*Gesamtbetrag/ }).getAttribute('aria-expanded')).toBe('true')
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
+  window.history.replaceState(null, '', window.location.pathname)
+  fireEvent.popState(window)
+  expect(screen.getByRole('button', { name: /Belege.*Gesamtbetrag/ }).getAttribute('aria-expanded')).toBe('false')
+  unmount()
+  render(<App />)
+  expect(screen.getByRole('button', { name: /Belege.*Gesamtbetrag/ }).getAttribute('aria-expanded')).toBe('false')
+})
+
+test('shows date examples, applies the selected format to selected requests, and uses it in the PDF', async () => {
+  const first = {
+    ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Test', donationWaiver: true,
+    receipts: [{ id: 'one', number: '1', date: '29.02.2024', description: 'Test', amount: '1,00' }],
+  }
+  const second = { ...createOpenRequest(), billingOffice: 'GH DON', receipts: first.receipts }
+  saveOpenRequests([first, second])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
+  const format = screen.getByLabelText('Vorgabe Datumsformat') as HTMLSelectElement
+  expect(format.options[0].textContent).toMatch(/\d{2}\.\d{2}\.\d{4}/)
+  expect(format.options[1].textContent).toMatch(/\d{4}-\d{2}-\d{2}/)
+  fireEvent.change(format, { target: { value: 'iso' } })
+  fireEvent.change(screen.getByLabelText('Vorgabe Name, Vorname'), { target: { value: 'Test' } })
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Vorgabe Spendenverzicht' }))
+  fireEvent.click(screen.getAllByRole('checkbox', { name: 'Vorgabe übernehmen' })[0])
+  fireEvent.click(screen.getByRole('button', { name: 'Vorgaben übernehmen' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  expect(screen.getByRole('button', { name: /Beleg 1 2024-02-29/ })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+  await waitFor(() => expect(createReimbursementPdf).toHaveBeenCalled())
+  expect(vi.mocked(createReimbursementPdf).mock.calls[0][1].receipts[0].date).toBe('2024-02-29')
+  fireEvent.click(screen.getByRole('button', { name: 'GH DON' }))
+  expect(screen.getByRole('button', { name: /Beleg 1 29\.02\.2024/ })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Neuen Antrag erstellen' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
+  const date = screen.getByLabelText('Datum') as HTMLInputElement
+  expect(date.placeholder).toBe('JJJJ-MM-TT')
+  fireEvent.change(date, { target: { value: '29.02.2024' } })
+  fireEvent.blur(date)
+  expect(date.value).toBe('2024-02-29')
+})
+
+test('warns about invalid dates without blocking PDF generation or changing the text', async () => {
+  saveOpenRequests([{
+    ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Test', donationWaiver: true,
+    receipts: [{ id: 'one', number: '1', date: '31.02.2026', description: 'Test', amount: '1,00' }],
+  }])
+  render(<App />)
+  expect(screen.getByText(/Ungültige oder nicht eindeutig lesbare Datumsangaben/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: /Belege.*Gesamtbetrag/ }))
+  expect(screen.getByText(/Ungültige oder nicht eindeutig lesbare Datumsangaben/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+  await waitFor(() => expect(createReimbursementPdf).toHaveBeenCalled())
+  expect(vi.mocked(createReimbursementPdf).mock.calls[0][1].receipts[0].date).toBe('31.02.2026')
+})
+
+test('marks only receipts with invalid dates, including their date input, until corrected', () => {
+  saveOpenRequests([{
+    ...createOpenRequest(),
+    receipts: [
+      { id: 'invalid', number: '1', date: '3.4.2026', description: 'Test', amount: '1,00' },
+      { id: 'valid', number: '2', date: '03.04.2026', description: 'Test', amount: '1,00' },
+    ],
+  }])
+  render(<App />)
+  const invalid = screen.getByRole('button', { name: /Beleg 1.*Ungültiges Datum/ })
+  const valid = screen.getByRole('button', { name: /Beleg 2 03\.04\.2026/ })
+  expect(invalid.closest('section')?.classList.contains('receipt--invalid-date')).toBe(true)
+  expect(valid.closest('section')?.classList.contains('receipt--invalid-date')).toBe(false)
+  fireEvent.click(invalid)
+  const date = screen.getByLabelText('Datum')
+  expect(date.getAttribute('aria-invalid')).toBe('true')
+  expect(date.getAttribute('aria-describedby')).toBe('receipt-date-warning')
+  fireEvent.change(date, { target: { value: '03.04.2026' } })
+  expect(date.getAttribute('aria-invalid')).toBeNull()
+  expect(invalid.closest('section')?.classList.contains('receipt--invalid-date')).toBe(false)
+  expect(screen.queryByText(/Ungültige oder nicht eindeutig lesbare Datumsangaben/)).toBeNull()
+})
+
 test('saves and restores appearance immediately without modifying requests', () => {
   const { unmount } = render(<App />)
   const original = localStorage.getItem('gh-myreceipts.open-requests.v1')

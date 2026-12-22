@@ -9,6 +9,7 @@ import {
 import type { Preferences } from './preferencesStore'
 import { getStoredRequestsSnapshot, parseOpenRequests, saveOpenRequests } from './requestStore'
 import type { OpenRequest } from './requestStore'
+import { formatDate } from './dateFormat'
 
 export type Backup = {
   preferences: Preferences
@@ -64,7 +65,7 @@ export function hasUnreadablePreferences(snapshot: BackupStorageSnapshot): boole
 export function serializeBackup(preferences: Preferences, requests: OpenRequest[]): string {
   const serialized = JSON.stringify({
     format: 'gh-myreceipts-backup',
-    version: 3,
+    version: 4,
     preferences,
     requests,
   }, null, 2)
@@ -84,7 +85,7 @@ export function parseBackup(serialized: string): Backup {
   }
   const backup = value as Record<string, unknown>
   if (backup.format !== 'gh-myreceipts-backup'
-    || (backup.version !== 1 && backup.version !== 2 && backup.version !== 3)) {
+    || (backup.version !== 1 && backup.version !== 2 && backup.version !== 3 && backup.version !== 4)) {
     throw new Error('Das Format oder die Version der Sicherungsdatei wird nicht unterstützt.')
   }
   if (Object.keys(backup).some((key) => !['format', 'version', 'preferences', 'requests'].includes(key))) {
@@ -98,7 +99,7 @@ export function parseBackup(serialized: string): Backup {
   if (requiredKeys.some((key) => !Object.hasOwn(backup.preferences!, key))) {
     throw new Error('Die Sicherungsdatei enthält unvollständige Vorgaben.')
   }
-  if ((backup.version === 2 || backup.version === 3) && (
+  if ((backup.version === 2 || backup.version === 3 || backup.version === 4) && (
     !Object.hasOwn(backup.preferences, 'automaticReceiptNumbering')
     || !Array.isArray(backup.requests)
     || backup.requests.some((request: unknown) =>
@@ -107,8 +108,17 @@ export function parseBackup(serialized: string): Backup {
   )) {
     throw new Error('Die Sicherungsdatei enthält unvollständige Einstellungen zur Belegnummerierung.')
   }
-  if (backup.version === 3 && !Object.hasOwn(backup.preferences, 'appearance')) {
+  if ((backup.version === 3 || backup.version === 4) && !Object.hasOwn(backup.preferences, 'appearance')) {
     throw new Error('Die Sicherungsdatei enthält kein Erscheinungsbild.')
+  }
+  if (backup.version === 4 && (
+    !['dateFormat', 'applicantDetailsInitiallyOpen', 'receiptsInitiallyOpen']
+      .every((key) => Object.hasOwn(backup.preferences!, key))
+    || !Array.isArray(backup.requests)
+    || backup.requests.some((request: unknown) =>
+      !request || typeof request !== 'object' || !Object.hasOwn(request, 'dateFormat'))
+  )) {
+    throw new Error('Die Sicherungsdatei enthält unvollständige Datums- oder Bereichseinstellungen.')
   }
   try {
     return {
@@ -142,7 +152,9 @@ export function resolveImportConflict(
     ...existing,
     receipts: [
       ...existing.receipts,
-      ...incoming.receipts.filter((receipt) => !existingReceiptIds.has(receipt.id)),
+      ...incoming.receipts
+        .filter((receipt) => !existingReceiptIds.has(receipt.id))
+        .map((receipt) => ({ ...receipt, date: formatDate(receipt.date, existing.dateFormat) })),
     ],
   }
 }

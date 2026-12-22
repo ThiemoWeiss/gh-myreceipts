@@ -11,7 +11,7 @@ describe('local backup', () => {
     const request = createOpenRequest()
     const preferences = { ...createDefaultPreferences(), appearance: 'dark' as const }
     const serialized = serializeBackup(preferences, [request])
-    expect(JSON.parse(serialized).version).toBe(3)
+    expect(JSON.parse(serialized).version).toBe(4)
     expect(parseBackup(serialized).preferences.appearance).toBe('dark')
     const legacy = JSON.parse(serialized)
     legacy.version = 2
@@ -37,7 +37,7 @@ describe('local backup', () => {
     const disabled = { ...createDefaultPreferences(), automaticReceiptNumbering: false }
     const disabledRequest = { ...request, automaticReceiptNumbering: false }
     const serialized = serializeBackup(disabled, [disabledRequest])
-    expect(JSON.parse(serialized).version).toBe(3)
+    expect(JSON.parse(serialized).version).toBe(4)
     expect(parseBackup(serialized)).toEqual({ preferences: disabled, requests: [disabledRequest] })
     const incomplete = JSON.parse(serialized)
     delete incomplete.requests[0].automaticReceiptNumbering
@@ -57,7 +57,7 @@ describe('local backup', () => {
     const serialized = serializeBackup(preferences, [request])
     expect(JSON.parse(serialized)).toEqual({
       format: 'gh-myreceipts-backup',
-      version: 3,
+      version: 4,
       preferences,
       requests: [request],
     })
@@ -68,8 +68,47 @@ describe('local backup', () => {
 
   test('rejects invalid files and unknown backup versions', () => {
     expect(() => parseBackup('{invalid')).toThrow()
-    expect(() => parseBackup('{"format":"gh-myreceipts-backup","version":4}')).toThrow()
+    expect(() => parseBackup('{"format":"gh-myreceipts-backup","version":5}')).toThrow()
     expect(() => parseBackup('{"format":"gh-myreceipts-backup","version":1,"preferences":{},"requests":[]}')).toThrow()
+  })
+
+  test('round-trips date and section preferences and migrates version 3 backups', () => {
+    const preferences = {
+      ...createDefaultPreferences(), dateFormat: 'iso' as const,
+      applicantDetailsInitiallyOpen: false, receiptsInitiallyOpen: false,
+    }
+    const request = {
+      ...createOpenRequest(), dateFormat: 'iso' as const,
+      receipts: [{ id: 'one', number: '1', date: '2024-02-29', description: 'Test', amount: '1,00' }],
+    }
+    const backup = JSON.parse(serializeBackup(preferences, [request]))
+    expect(parseBackup(JSON.stringify(backup))).toEqual({ preferences, requests: [request] })
+    const incomplete = structuredClone(backup)
+    delete incomplete.requests[0].dateFormat
+    expect(() => parseBackup(JSON.stringify(incomplete))).toThrow()
+    delete backup.preferences.dateFormat
+    expect(() => parseBackup(JSON.stringify(backup))).toThrow()
+    backup.version = 3
+    delete backup.preferences.applicantDetailsInitiallyOpen
+    delete backup.preferences.receiptsInitiallyOpen
+    delete backup.requests[0].dateFormat
+    const legacy = parseBackup(JSON.stringify(backup))
+    expect(legacy.preferences).toMatchObject({
+      dateFormat: 'german', applicantDetailsInitiallyOpen: true, receiptsInitiallyOpen: true,
+    })
+    expect(legacy.requests[0].receipts[0].date).toBe('29.02.2024')
+  })
+
+  test('merges receipt dates using the existing request format without changing invalid text', () => {
+    const existing = { ...createOpenRequest(), dateFormat: 'german' as const }
+    const incoming = {
+      ...createOpenRequest(), dateFormat: 'iso' as const,
+      receipts: ['2024-02-29', 'invalid'].map((date, index) => ({
+        id: String(index), number: String(index), date, description: '', amount: '',
+      })),
+    }
+    const merged = resolveImportConflict(existing, incoming, 'merge')
+    expect(merged.receipts.map((receipt) => receipt.date)).toEqual(['29.02.2024', 'invalid'])
   })
 
   test('rejects malformed or duplicate request and receipt identifiers', () => {

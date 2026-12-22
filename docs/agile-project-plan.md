@@ -60,11 +60,13 @@ Status for version 1.x.x: English (US) and language switching are deferred. The 
 Status preferences: applicant defaults and selected-open-request adoption are implemented for automated verification.
 
 - Provide a settings view with an app-wide appearance choice: system (default), light, or dark.
+- Provide independent default expansion settings for applicant details and receipts. Apply them at startup and when returning from settings; keep manual changes when switching requests.
 - Automatic receipt numbering is a default for new requests and can be adopted by individually selected open requests.
 - Provide defaults for donation waiver, applicant name, email, IBAN, and exactly one billing office.
 - The form lists these billing offices: GH AA, GH DON, GH FLB, GH GD, GH NÖ, GH SHA, GH WÜ, and GH Zentrale.
 - Provide settings for automatic receipt numbering, automatic applicant-signature date on submission, currency symbol, and use of a locally copied JPG signature.
 - Offer `YYYY-mm-dd` and `dd.mm.YYYY` for date input and display, previewed using the current date; default to `dd.mm.YYYY`.
+- Store the date format per request; apply the default to new requests and selected open requests. Convert valid dates without changing their meaning, retain unclear text with a non-blocking warning, and use the request format in the PDF.
 - Use `€` as the default currency symbol. Initially support one currency; the symbol is for display.
 - Let users choose which open requests receive a configuration change; do not change submitted requests.
 - Add English (US), language switching, and corresponding English user documentation.

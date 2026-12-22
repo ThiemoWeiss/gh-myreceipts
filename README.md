@@ -27,6 +27,10 @@ Gleiche Belegnummern werden angezeigt, verhindern aber nicht die PDF-Erzeugung. 
 
 Dort werden auch Vorgaben für Name, E-Mail, IBAN, Spendenverzicht und Abrechnungsstelle lokal gespeichert. Wähle offene Anträge aus und übernimm die Vorgaben mit „Vorgaben übernehmen“. Mit „Zurück zum Antrag“ kehrst du zum Formular zurück.
 
+Für das Datum stehen `TT.MM.JJJJ` (Standard) und `JJJJ-MM-TT` zur Auswahl; die Einstellungen zeigen Beispiele mit dem aktuellen Datum. Die Vorgabe gilt für neue Anträge und für ausgewählte Anträge nach „Vorgaben übernehmen“. Dabei werden auch die übrigen Vorgaben übernommen. Eindeutig gültige Datumsangaben werden ins gewählte Format umgewandelt; unvollständige, ungültige oder anders geschriebene Angaben bleiben unverändert. Die App warnt davor und markiert die betroffenen Belege und Datumsfelder rot, erlaubt aber die PDF-Erzeugung mit diesen unveränderten Angaben. Gültige Daten erscheinen im PDF im Format des jeweiligen Antrags.
+
+Für „Antragsdaten“ und „Belege“ kannst du unabhängig festlegen, ob sie standardmäßig aufgeklappt sind. Die Vorgaben gelten beim Appstart und nach der Rückkehr aus den Einstellungen; beim Wechsel zwischen Anträgen bleibt der aktuelle Zustand erhalten.
+
 Neue Anträge erhalten die gespeicherten Vorgaben automatisch. Ist die vorgegebene Abrechnungsstelle bereits einem anderen offenen Antrag zugeordnet, bleibt sie beim neuen Antrag oder bei der Übernahme in einen anderen Antrag leer; die übrigen Vorgaben werden übernommen. Wähle dann eine freie Abrechnungsstelle. Nach der Übernahme musst du eine zuvor erzeugte PDF-Vorschau erneut erzeugen.
 
 Die automatische Belegnummerierung lässt sich dort für neue Anträge ein- oder ausschalten. Für vorhandene Anträge gilt die Änderung erst, wenn du sie auswählst und „Vorgaben übernehmen“ betätigst; dabei werden auch die übrigen Vorgaben übernommen. Bei ausgeschalteter Automatik bleibt die Nummer neuer Belege zunächst leer.
@@ -45,7 +49,7 @@ Kann die App lokale Anträge oder Vorgaben nicht lesen, bleiben die ursprünglic
 
 Eine Unterschrift wird noch nicht unterstützt und ist deshalb nicht Bestandteil der Sicherung. iPhone und iPad sind bisher nicht auf Geräten getestet.
 
-Sicherungen aus Version 0.4.0 und 0.5.0 bleiben importierbar. Fehlt das Erscheinungsbild, gilt zunächst die Systemeinstellung; bei Sicherungen aus Version 0.4.0 ist auch die automatische Belegnummerierung zunächst aktiviert. Neue Sicherungen enthalten das Erscheinungsbild und können von älteren App-Versionen nicht importiert werden.
+Sicherungen aus Version 0.4.0 bis 0.6.0 bleiben importierbar. Fehlen die neuen Einstellungen, gelten zunächst das Datumsformat `TT.MM.JJJJ` und aufgeklappte Bereiche. Fehlt das Erscheinungsbild, gilt die Systemeinstellung; bei Sicherungen aus Version 0.4.0 ist auch die automatische Belegnummerierung zunächst aktiviert. Neue Sicherungen können von älteren App-Versionen nicht importiert werden.
 
 
 ## Development

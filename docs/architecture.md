@@ -74,6 +74,8 @@ Automatic receipt numbering is stored with each request and defaults to on when 
 
 The app-wide appearance setting supports system, light, and dark modes. System is the default and follows device changes. Backup format version 3 includes appearance; versions 1 and 2 import with the system default. Existing local settings retain precedence during import, and older app versions cannot read version 3 backups.
 
+Date format is stored per request, with a default for new and individually selected open requests. Valid Gregorian dates are displayed and printed as `dd.mm.YYYY` or `YYYY-mm-dd`; unclear or invalid text is retained and produces a non-blocking warning. Merging receipts converts valid dates to the existing request's format. Independent app-wide section defaults apply at startup and on return from settings, not when switching requests. Backup format version 4 includes these settings; versions 1 through 3 migrate to German dates and expanded sections. Older app versions cannot import version 4 backups.
+
 ## 6. Decisions and risks
 
 - **Local browser storage:** persistent use is planned after the first milestone, but browser data can be removed or evicted. A local backup reduces recovery risk but does not guarantee retention.

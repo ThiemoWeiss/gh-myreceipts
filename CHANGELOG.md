@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-22
+
+### Added
+- Configurable date formats for new and selected open requests, with non-blocking warnings and field highlighting for unclear dates
+- Independent default expansion settings for applicant details and receipts
+
+### Changed
+- Export backup format version 4 and retain import support for versions 1 through 3
+
 ## [0.6.0] - 2026-12-22
 
 ### Added

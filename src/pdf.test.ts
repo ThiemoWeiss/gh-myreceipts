@@ -66,7 +66,7 @@ describe('createReimbursementPdf', () => {
         amount: '12,34',
       }, {
         number: '2',
-        date: '20.12.2026',
+        date: '2026-12-20',
         description: 'Fahrtkosten',
         amount: '-2,34',
       }],
