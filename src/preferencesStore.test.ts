@@ -4,6 +4,7 @@ import {
   savePreferences,
   applyPreferencesToOpenRequests,
   createDefaultPreferences,
+  preferencesEqual,
 } from './preferencesStore'
 import { createOpenRequest } from './requestStore'
 import type { ReimbursementRequest } from './requestStore'
@@ -13,6 +14,13 @@ beforeEach(() => {
 })
 
 describe('preferences', () => {
+  test('compares signature settings by value regardless of property order', () => {
+    const signature = { png: 'iVBORw0KGgo=', offsetX: 2, offsetY: -1, scale: 100 }
+    const preferences = { ...createDefaultPreferences(), signature }
+    savePreferences(preferences)
+    expect(preferencesEqual(preferences, loadPreferences())).toBe(true)
+  })
+
   test('defaults the submission date on and signature off, including for legacy settings', () => {
     localStorage.setItem('gh-myreceipts.preferences.v1', '{}')
     expect(loadPreferences()).toMatchObject({

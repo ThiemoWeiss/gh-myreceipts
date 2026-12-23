@@ -61,8 +61,52 @@ test('allows enabling signature and choosing whether to include it in a backup',
   expect((screen.getByRole('checkbox', { name: 'Datum beim Einreichen automatisch einfügen' }) as HTMLInputElement).checked).toBe(true)
   fireEvent.click(screen.getByRole('checkbox', { name: 'Unterschrift einfügen' }))
   expect((screen.getByRole('checkbox', { name: 'Unterschrift einfügen' }) as HTMLInputElement).checked).toBe(true)
-  expect(screen.getByLabelText('JPG-Unterschrift auswählen')).toBeTruthy()
+  expect(screen.getByLabelText('JPG- oder PNG-Unterschrift auswählen')).toBeTruthy()
   expect((screen.getByRole('checkbox', { name: 'Unterschriftsgrafiken in Sicherung aufnehmen' }) as HTMLInputElement).checked).toBe(false)
+})
+
+test.each([
+  [{ jpeg: '/9j/2Q==', offsetX: 0, offsetY: 0, scale: 100 }, 'image/jpeg', 'multiply'],
+  [{ png: 'iVBORw0KGgo=', offsetX: 0, offsetY: 0, scale: 100 }, 'image/png', ''],
+] as const)('shows a locally saved signature in the appropriate format', (signature, mime, blendMode) => {
+  savePreferences({ ...createDefaultPreferences(), signature })
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
+  const image = screen.getByLabelText('Vorschau der Unterschriftsposition').querySelector('image')!
+  expect(image.getAttribute('href')).toMatch(new RegExp(`^data:${mime};base64,`))
+  expect(image.style.mixBlendMode).toBe(blendMode)
+})
+
+test('stores a selected PNG without flattening its transparency', async () => {
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAD0lEQVQI12NgYGD4z4AMAA4EAQClO89+AAAAAElFTkSuQmCC'
+  class TestImage {
+    naturalWidth = 2
+    naturalHeight = 2
+    onload: (() => void) | null = null
+    onerror: (() => void) | null = null
+    set src(_value: string) { queueMicrotask(() => this.onload?.()) }
+  }
+  vi.stubGlobal('Image', TestImage)
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    drawImage: vi.fn(),
+  } as unknown as CanvasRenderingContext2D)
+  const encode = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL')
+    .mockReturnValue(`data:image/png;base64,${png}`)
+  const onChange = vi.fn()
+  render(<SignatureSettings
+    signature={{ jpeg: '/9j/2Q==', offsetX: -4, offsetY: 2, scale: 80 }}
+    dateExample="" disabled={false} onChange={onChange} />)
+
+  const bytes = Uint8Array.from(atob(png), (character) => character.charCodeAt(0))
+  const file = new File([bytes], 'test.png', { type: 'image/png' })
+  fireEvent.change(screen.getByLabelText('JPG- oder PNG-Unterschrift auswählen'), {
+    target: { files: [file] },
+  })
+
+  await waitFor(() => expect(onChange).toHaveBeenCalledWith({
+    png, offsetX: -4, offsetY: 2, scale: 80,
+  }))
+  expect(encode).toHaveBeenCalledWith('image/png', 0.95)
 })
 
 test('allows negative signature offsets and prevents native image dragging', () => {

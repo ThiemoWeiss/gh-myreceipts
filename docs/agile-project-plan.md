@@ -77,7 +77,7 @@ Status preferences: applicant defaults and selected-open-request adoption are im
 
 ### 4. Submission and correction
 
-Status: submission, locally retained PDFs, withdrawal, and deletion were manually verified, including a physical print check. Date and signature support are under development and require a new manual print check. The user reports satisfactory Firefox testing on a Samsung Galaxy S23; remaining device and browser coverage remains open.
+Status: submission, locally retained PDFs, withdrawal, and deletion were manually verified, including a physical print check. Date and JPG/PNG signature support are under development and require a new manual print check. The user reports satisfactory Firefox testing on a Samsung Galaxy S23; remaining device and browser coverage remains open.
 
 - Validate name, billing office, and at least one receipt. Require IBAN for reimbursement.
 - Add the donation-waiver option, which does not require IBAN.

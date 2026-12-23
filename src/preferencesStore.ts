@@ -1,4 +1,4 @@
-import { billingOffices, parseSignature } from './requestStore'
+import { billingOffices, parseSignature, signatureDataUrl } from './requestStore'
 import type { ReimbursementRequest, Signature } from './requestStore'
 import { formatDate, isDateFormat } from './dateFormat'
 import type { DateFormat } from './dateFormat'
@@ -115,7 +115,12 @@ export function preferencesEqual(left: Preferences, right: Preferences): boolean
     && left.automaticReceiptNumbering === right.automaticReceiptNumbering
     && left.automaticSignatureDate === right.automaticSignatureDate
     && left.includeSignature === right.includeSignature
-    && JSON.stringify(left.signature) === JSON.stringify(right.signature)
+    && (left.signature === null || right.signature === null
+      ? left.signature === right.signature
+      : left.signature.offsetX === right.signature.offsetX
+        && left.signature.offsetY === right.signature.offsetY
+        && left.signature.scale === right.signature.scale
+        && signatureDataUrl(left.signature) === signatureDataUrl(right.signature))
     && left.appearance === right.appearance
     && left.dateFormat === right.dateFormat
     && left.applicantDetailsInitiallyOpen === right.applicantDetailsInitiallyOpen

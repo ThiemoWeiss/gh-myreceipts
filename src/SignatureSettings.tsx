@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ChangeEvent, PointerEvent } from 'react'
+import { signatureDataUrl } from './requestStore'
 import type { Signature } from './requestStore'
 
 type Props = {
@@ -23,13 +24,14 @@ export function SignatureSettings({ signature, disabled, dateExample, onChange }
     if (!file || disabled) return
     const current = ++generation.current
     setError('')
-    if (file.type && file.type !== 'image/jpeg') {
-      setError('Bitte eine JPG-Datei auswählen.')
+    if (file.type && file.type !== 'image/jpeg' && file.type !== 'image/png'
+      && file.type !== 'application/octet-stream') {
+      setError('Bitte eine JPG- oder PNG-Datei auswählen.')
       return
     }
     const reader = new FileReader()
     reader.onerror = () => {
-      if (current === generation.current) setError('Die JPG-Datei konnte nicht gelesen werden.')
+      if (current === generation.current) setError('Die Bilddatei konnte nicht gelesen werden.')
     }
     reader.onload = () => {
       if (current !== generation.current) return
@@ -37,14 +39,16 @@ export function SignatureSettings({ signature, disabled, dateExample, onChange }
         setError('Die Unterschrift wurde nicht übernommen, weil die Einstellungen gesperrt sind.')
         return
       }
-      if (typeof reader.result !== 'string' || !reader.result.startsWith('data:image/jpeg;base64,/9j/')) {
-        setError('Die ausgewählte Datei ist kein lesbares JPG.')
+      const source = reader.result
+      const encoded = typeof source === 'string' ? source.split(',')[1] : undefined
+      const format = encoded?.startsWith('/9j/') ? 'jpeg' : encoded?.startsWith('iVBORw0KGgo') ? 'png' : null
+      if (!format || (file.type && file.type !== 'application/octet-stream' && file.type !== `image/${format}`)) {
+        setError('Die ausgewählte Datei ist kein lesbares JPG oder PNG.')
         return
       }
-      const source = reader.result
       const image = new Image()
       image.onerror = () => {
-        if (current === generation.current) setError('Die JPG-Datei konnte nicht angezeigt werden.')
+        if (current === generation.current) setError('Die Bilddatei konnte nicht angezeigt werden.')
       }
       image.onload = () => {
         if (current !== generation.current) return
@@ -59,24 +63,28 @@ export function SignatureSettings({ signature, disabled, dateExample, onChange }
           const context = canvas.getContext('2d')
           if (!context || !canvas.width || !canvas.height) throw new Error('Invalid image')
           context.drawImage(image, 0, 0)
-          const normalized = canvas.toDataURL('image/jpeg', 0.95)
-          if (!normalized.startsWith('data:image/jpeg;base64,/9j/')) throw new Error('Invalid image')
+          const mime = `image/${format}`
+          const normalized = canvas.toDataURL(mime, 0.95)
+          const prefix = `data:${mime};base64,`
+          if (!normalized.startsWith(prefix)) throw new Error('Invalid image')
           onChange({
-            jpeg: normalized.slice('data:image/jpeg;base64,'.length),
+            ...(format === 'png'
+              ? { png: normalized.slice(prefix.length) }
+              : { jpeg: normalized.slice(prefix.length) }),
             offsetX: signature?.offsetX ?? 0,
             offsetY: signature?.offsetY ?? 0,
             scale: signature?.scale ?? 100,
           })
         } catch {
-          setError('Die JPG-Datei konnte nicht verarbeitet werden. Die bisherige Unterschrift bleibt erhalten.')
+          setError('Die Bilddatei konnte nicht verarbeitet werden. Die bisherige Unterschrift bleibt erhalten.')
         }
       }
-      image.src = source
+      image.src = `data:image/${format};base64,${encoded}`
     }
     try {
       reader.readAsDataURL(file)
     } catch {
-      setError('Die JPG-Datei konnte nicht gelesen werden.')
+      setError('Die Bilddatei konnte nicht gelesen werden.')
     }
   }
 
@@ -97,10 +105,11 @@ export function SignatureSettings({ signature, disabled, dateExample, onChange }
   return (
     <div className="signature-settings">
       <label>
-        JPG-Unterschrift auswählen
-        <input type="file" accept=".jpg,.jpeg,image/jpeg" disabled={disabled} onChange={selectImage} />
+        JPG- oder PNG-Unterschrift auswählen
+        <input type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" disabled={disabled} onChange={selectImage} />
       </label>
       <p>Die Grafik wird lokal kopiert. Bereits übernommene Anträge und eingereichte PDFs behalten ihre Kopien, auch wenn die Vorgabe entfernt wird.</p>
+      <p>JPGs werden überblendet; bei PNGs bleibt vorhandene Transparenz erhalten. Ein weißer PNG-Hintergrund wird nicht automatisch entfernt.</p>
       {error && <p role="alert">{error}</p>}
       {signature && (
         <>
@@ -114,12 +123,13 @@ export function SignatureSettings({ signature, disabled, dateExample, onChange }
             <rect x="66" y="587" width="487" height="20" fill="#ccc" />
             {dateExample && <text x="72" y="600" fontSize="12" fontWeight="bold" fill="#003366">{dateExample}</text>}
             <text x="68" y="617" fontSize="11" fill="black">Datum, Unterschrift (Antragsteller)</text>
-            <image href={`data:image/jpeg;base64,${signature.jpeg}`}
+            <image href={signatureDataUrl(signature)}
               x={180 + signature.offsetX * 72 / 25.4}
               y={842 - 234 - 20 * signature.scale / 100 - signature.offsetY * 72 / 25.4}
               width={90 * signature.scale / 100}
               height={20 * signature.scale / 100}
               preserveAspectRatio="xMinYMax meet"
+              style={'jpeg' in signature ? { mixBlendMode: 'multiply' } : undefined}
               onError={() => setError('Die gespeicherte Unterschrift kann nicht angezeigt werden.')}
               onPointerDown={(event) => {
                 event.preventDefault()

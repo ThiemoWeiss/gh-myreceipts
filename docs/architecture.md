@@ -34,7 +34,7 @@ The user interacts with the PWA on their device. GitHub Pages serves the applica
 
 The app must not send requests, IBANs, or signatures to GitHub Pages or another service. Serving the app still involves ordinary network connections to the hosting provider. Printing necessarily transfers the document to the selected printer.
 
-Signature support is under development. The app stores a locally normalized JPG copy and retains the adopted copy per request. The local backup exports and imports requests and preferences as a JSON file, with an explicit choice about including signature graphics. Stored submitted PDFs can contain a signature regardless of that choice. The app warns that backups contain sensitive personal data and that the operating system or a cloud-synchronized destination can copy an exported file beyond the device. The app cannot guarantee the behavior of external synchronization.
+Signature support is under development. The app stores a locally normalized JPG or PNG copy and retains the adopted copy per request. PNG alpha is preserved; JPGs use multiply blending over the form, which may darken nonwhite backgrounds. The local backup exports and imports requests and preferences as a JSON file, with an explicit choice about including signature graphics. Stored submitted PDFs can contain a signature regardless of that choice. The app warns that backups contain sensitive personal data and that the operating system or a cloud-synchronized destination can copy an exported file beyond the device. The app cannot guarantee the behavior of external synchronization.
 
 ## 4. Proposed building blocks
 
@@ -59,7 +59,7 @@ The user enters one reimbursement request and one receipt in German and generate
 
 1. The user edits an open request with up to ten receipts.
 2. The app checks the required request and receipt fields.
-3. On submission, the request is stored as submitted with the local calendar date; the PDF is generated, stored locally, and displayed for printing. Optional applicant-signature dates and JPG signatures are under development.
+3. On submission, the request is stored as submitted with the local calendar date; the PDF is generated, stored locally, and displayed for printing. Optional applicant-signature dates and JPG/PNG signatures are under development.
 4. The user starts printing explicitly. The browser cannot reliably confirm that paper was printed or distinguish every dialog outcome.
 5. On PDF-generation or PDF-storage failure, the user decides the request status. Storage errors and concurrent changes are reported. After the print dialog, status changes are available through a separate action rather than an automatic prompt.
 6. A submitted request can be withdrawn and corrected; withdrawal discards the stored PDF and submission date. A submitted request can also be deleted after confirmation. The signature-date choice on resubmission is under development.

@@ -7,8 +7,10 @@ beforeEach(() => localStorage.clear())
 afterEach(() => vi.restoreAllMocks())
 
 describe('local backup', () => {
-  test('includes local signatures only when explicitly selected', () => {
-    const signature = { jpeg: '/9j/2Q==', offsetX: 2, offsetY: -1, scale: 100 }
+  test.each([
+    { jpeg: '/9j/2Q==', offsetX: 2, offsetY: -1, scale: 100 },
+    { png: 'iVBORw0KGgo=', offsetX: 2, offsetY: -1, scale: 100 },
+  ])('includes local signatures only when explicitly selected: %s', (signature) => {
     const preferences = { ...createDefaultPreferences(), signature }
     const request = { ...createOpenRequest(), signature, includeSignature: true }
 

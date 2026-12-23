@@ -10,27 +10,38 @@ export type Receipt = {
 }
 
 export type Signature = {
-  jpeg: string
   offsetX: number
   offsetY: number
   scale: number
+} & ({ jpeg: string } | { png: string })
+
+export function signatureDataUrl(signature: Signature): string {
+  return 'png' in signature
+    ? `data:image/png;base64,${signature.png}`
+    : `data:image/jpeg;base64,${signature.jpeg}`
 }
 
 export function parseSignature(value: unknown): Signature | null {
   if (value === undefined || value === null) return null
-  const signature = record(value, ['jpeg', 'offsetX', 'offsetY', 'scale'])
-  if (typeof signature.jpeg !== 'string'
+  const signature = record(value, ['jpeg', 'png', 'offsetX', 'offsetY', 'scale'])
+  const hasJpeg = typeof signature.jpeg === 'string'
+  const hasPng = typeof signature.png === 'string'
+  if (hasJpeg === hasPng
+    || (signature.jpeg !== undefined && !hasJpeg)
+    || (signature.png !== undefined && !hasPng)
     || typeof signature.offsetX !== 'number' || !Number.isFinite(signature.offsetX)
     || typeof signature.offsetY !== 'number' || !Number.isFinite(signature.offsetY)
     || typeof signature.scale !== 'number' || !Number.isFinite(signature.scale) || signature.scale <= 0) {
     throw new Error('Invalid signature data')
   }
-  return {
-    jpeg: signature.jpeg,
+  const placement = {
     offsetX: signature.offsetX,
     offsetY: signature.offsetY,
     scale: signature.scale,
   }
+  if (typeof signature.png === 'string') return { ...placement, png: signature.png }
+  if (typeof signature.jpeg === 'string') return { ...placement, jpeg: signature.jpeg }
+  throw new Error('Invalid signature data')
 }
 
 export type ReimbursementRequest = {

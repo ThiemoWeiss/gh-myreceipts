@@ -1,4 +1,5 @@
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
+import { BlendMode, PDFDocument, StandardFonts, rgb } from 'pdf-lib'
+import { signatureDataUrl } from './requestStore'
 import type { Signature } from './requestStore'
 
 export const reimbursementDataStyle = {
@@ -61,14 +62,15 @@ export type ReimbursementData = {
 }
 
 export async function validateSignature(signature: Signature): Promise<void> {
-  const bytes = Uint8Array.from(atob(signature.jpeg), (character) => character.charCodeAt(0))
+  const bytes = Uint8Array.from(atob('png' in signature ? signature.png : signature.jpeg), (character) => character.charCodeAt(0))
   const pdf = await PDFDocument.create()
-  await pdf.embedJpg(bytes)
+  if ('png' in signature) await pdf.embedPng(bytes)
+  else await pdf.embedJpg(bytes)
   await new Promise<void>((resolve, reject) => {
     const image = new Image()
     image.onload = () => resolve()
     image.onerror = () => reject(new Error('Invalid JPG'))
-    image.src = `data:image/jpeg;base64,${signature.jpeg}`
+    image.src = signatureDataUrl(signature)
   })
 }
 
@@ -226,14 +228,16 @@ export async function createReimbursementPdf(
     })
   }
   if (data.signature) {
-    const bytes = Uint8Array.from(atob(data.signature.jpeg), (character) => character.charCodeAt(0))
-    const image = await pdf.embedJpg(bytes)
+    const signature = data.signature
+    const bytes = Uint8Array.from(atob('png' in signature ? signature.png : signature.jpeg), (character) => character.charCodeAt(0))
+    const image = 'png' in signature ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes)
     const factor = Math.min(90 / image.width, 20 / image.height) * data.signature.scale / 100
     page.drawImage(image, {
       x: 180 + data.signature.offsetX * 72 / 25.4,
       y: 234 + data.signature.offsetY * 72 / 25.4,
       width: image.width * factor,
       height: image.height * factor,
+      blendMode: 'jpeg' in signature ? BlendMode.Multiply : undefined,
     })
   }
 
