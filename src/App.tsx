@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createReimbursementPdf } from './pdf'
 import { BackupSection } from './BackupSection'
+import { SubmittedRequestList } from './SubmittedRequestList'
 import { currentDateExample, formatDate, isDateFormat, isValidDate } from './dateFormat'
 import type { ReimbursementData } from './pdf'
 import {
@@ -13,12 +14,13 @@ import {
   getStoredRequestsSnapshot,
   hasDuplicateReceiptNumbers,
   nextReceiptNumber,
-  parseOpenRequests,
+  parseReceiptAmount,
+  parseRequests,
   removeReceipt,
-  saveOpenRequests,
+  saveRequests,
   updateReceipt,
 } from './requestStore'
-import type { OpenRequest, Receipt } from './requestStore'
+import type { ReimbursementRequest, Receipt } from './requestStore'
 import {
   applyPreferencesToOpenRequests,
   createDefaultPreferences,
@@ -29,14 +31,16 @@ import {
 import type { Preferences } from './preferencesStore'
 import './App.css'
 
-function createRequestWithPreferences(requests: OpenRequest[], preferences: Preferences): OpenRequest {
+function hasReceiptFields(receipt: Receipt): boolean {
+  return Boolean(receipt.number.trim() && receipt.date.trim()
+    && receipt.description.trim() && receipt.amount.trim())
+}
+
+function createRequestWithPreferences(requests: ReimbursementRequest[], preferences: Preferences): ReimbursementRequest {
   const request = createOpenRequest()
   const updated = applyPreferencesToOpenRequests([...requests, request], [request.id], preferences)
   return updated[updated.length - 1]
 }
-
-const officeConflictNotice =
-  'Die vorgegebene Abrechnungsstelle ist bereits einem anderen offenen Antrag zugeordnet und wurde nicht übernommen. Bitte eine freie Abrechnungsstelle auswählen.'
 
 function readPreferences() {
   try {
@@ -53,7 +57,7 @@ function readRequests() {
   try {
     const snapshot = getStoredRequestsSnapshot()
     return {
-      value: snapshot === null ? [] : parseOpenRequests(JSON.parse(snapshot)),
+      value: snapshot === null ? [] : parseRequests(JSON.parse(snapshot)),
       snapshot,
       error: '',
     }
@@ -73,16 +77,16 @@ export default function App() {
   const [initialRequests] = useState(readRequests)
   const [requestsError, setRequestsError] = useState(initialRequests.error)
   const [requestSaveError, setRequestSaveError] = useState('')
-  const [requests, setRequests] = useState<OpenRequest[]>(() => {
+  const [requests, setRequests] = useState<ReimbursementRequest[]>(() => {
     const stored = initialRequests.value
     if (stored.length > 0) {
       return stored
     }
     return [createRequestWithPreferences([], initialPreferences.value)]
   })
-  const [activeRequestId, setActiveRequestId] = useState(() => requests[0]?.id ?? '')
+  const [activeRequestId, setActiveRequestId] = useState(() => (requests.find((request) => request.status === 'open') ?? requests[0])?.id ?? '')
+  const [requestTab, setRequestTab] = useState<'open' | 'submitted'>('open')
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({})
   const [configurationOpen, setConfigurationOpen] = useState(
     () => window.location.hash === '#einstellungen' || window.location.hash === '#konfiguration',
@@ -92,22 +96,32 @@ export default function App() {
   const [expandedReceiptId, setExpandedReceiptId] = useState<string | null>(null)
   const [adoptionIds, setAdoptionIds] = useState<string[]>([])
   const [backupActive, setBackupActive] = useState(false)
+  const [submissionBusy, setSubmissionBusy] = useState(false)
+  const [manualSubmissionDate, setManualSubmissionDate] = useState({ requestId: '', value: '' })
+  const [expandedOccurrence, setExpandedOccurrence] = useState<string | null>(null)
+  const [autoOpenOffice, setAutoOpenOffice] = useState<string | null>(null)
   const previewUrlsRef = useRef(previewUrls)
+  const previewFrameRef = useRef<HTMLIFrameElement>(null)
+  const autoPrintRequest = useRef<string | null>(null)
   const previewRevisions = useRef<Record<string, number>>({})
   const skipNextRequestSave = useRef(false)
+  const persistedRequestStates = useRef(new WeakSet<ReimbursementRequest[]>())
   const requestStorageSnapshot = useRef(initialRequests.snapshot)
 
-  const persistRequests = (updated: OpenRequest[]) => {
+  const persistRequests = (updated: ReimbursementRequest[]): boolean => {
     try {
       if (getStoredRequestsSnapshot() !== requestStorageSnapshot.current) {
         setRequestSaveError('Die Anträge wurden zwischenzeitlich geändert und nicht gespeichert. Sichere deine Änderungen vor dem erneuten Laden als Datei.')
-        return
+        return false
       }
-      saveOpenRequests(updated)
+      saveRequests(updated)
       requestStorageSnapshot.current = JSON.stringify(updated)
+      persistedRequestStates.current.add(updated)
       setRequestSaveError('')
+      return true
     } catch {
       setRequestSaveError('Die Anträge konnten nicht gespeichert werden. Sichere deine Änderungen vor dem erneuten Laden als Datei.')
+      return false
     }
   }
 
@@ -120,20 +134,12 @@ export default function App() {
   }, [preferences.appearance])
 
   const activeRequest = requests.find((request) => request.id === activeRequestId) ?? requests[0]!
+  const hasValidReceipt = activeRequest.receipts.some((receipt) =>
+    hasReceiptFields(receipt) && parseReceiptAmount(receipt.amount) !== null)
   const invalidDateIds = new Set(activeRequest.receipts
     .filter((receipt) => receipt.date && !isValidDate(receipt.date))
     .map((receipt) => receipt.id))
   const previewUrl = previewUrls[activeRequest.id] ?? ''
-  const usedBillingOffices = new Set(
-    requests
-      .filter((request) => request.id !== activeRequest.id)
-      .map((request) => request.billingOffice)
-      .filter(Boolean),
-  )
-  const availableBillingOffices = billingOffices.filter((office) =>
-    office === activeRequest.billingOffice || !usedBillingOffices.has(office),
-  )
-
   useEffect(() => {
     return () => {
       Object.values(previewUrlsRef.current).forEach((url) => URL.revokeObjectURL(url))
@@ -144,6 +150,10 @@ export default function App() {
     if (requestsError) return
     if (skipNextRequestSave.current) {
       skipNextRequestSave.current = false
+      return
+    }
+    if (persistedRequestStates.current.has(requests)) {
+      persistedRequestStates.current.delete(requests)
       return
     }
     persistRequests(requests)
@@ -163,6 +173,7 @@ export default function App() {
   }, [configurationOpen, preferences.applicantDetailsInitiallyOpen, preferences.receiptsInitiallyOpen])
 
   const invalidatePreview = (requestId: string) => {
+    if (autoPrintRequest.current === requestId) autoPrintRequest.current = null
     previewRevisions.current[requestId] = (previewRevisions.current[requestId] ?? 0) + 1
     setPreviewUrls((current) => {
       const url = current[requestId]
@@ -175,7 +186,8 @@ export default function App() {
     })
   }
 
-  const updateRequest = (changes: Partial<OpenRequest>) => {
+  const updateRequest = (changes: Partial<ReimbursementRequest>) => {
+    if (activeRequest.status !== 'open' || submissionBusy) return
     invalidatePreview(activeRequest.id)
     setRequests((current) =>
       current.map((request) =>
@@ -186,7 +198,6 @@ export default function App() {
     field: 'applicantName' | 'email' | 'iban' | 'donationWaiver' | 'billingOffice',
     value: string | boolean,
   ) => {
-    if (field === 'billingOffice') setNotice('')
     updateRequest({ [field]: value })
   }
 
@@ -202,29 +213,36 @@ export default function App() {
     const request = createRequestWithPreferences(requests, savedPreferences)
     setRequests((current) => [...current, request])
     setActiveRequestId(request.id)
+    setRequestTab('open')
     setExpandedReceiptId(null)
-    setNotice(savedPreferences.billingOffice && !request.billingOffice ? officeConflictNotice : '')
   }
 
-  const deleteRequest = () => {
-    invalidatePreview(activeRequest.id)
-    setExpandedReceiptId(null)
-    setNotice('')
+  const deleteRequest = (target: ReimbursementRequest) => {
+    if (target.status === 'submitted'
+      && !window.confirm('Den eingereichten Antrag und sein gespeichertes PDF endgültig löschen?')) return
+    invalidatePreview(target.id)
+    if (target.id === activeRequest.id) {
+      setExpandedReceiptId(null)
+      setExpandedOccurrence(null)
+      setAutoOpenOffice(null)
+    }
     if (requests.length === 1) {
       const request = createRequestWithPreferences([], refreshPreferences())
       setRequests([request])
       setActiveRequestId(request.id)
+      setRequestTab('open')
       return
     }
-    const remaining = requests.filter((request) => request.id !== activeRequest.id)
+    const remaining = requests.filter((request) => request.id !== target.id)
     setRequests(remaining)
-    setActiveRequestId(remaining[0].id)
+    if (target.id === activeRequest.id) {
+      setActiveRequestId((remaining.find((request) => request.status === requestTab) ?? remaining[0]).id)
+    }
   }
 
   const openConfiguration = () => {
     refreshPreferences()
     setAdoptionIds([])
-    setNotice('')
     window.history.pushState(null, '', '#einstellungen')
     setConfigurationOpen(true)
   }
@@ -260,15 +278,11 @@ export default function App() {
 
   const applyPreferences = () => {
     const updated = applyPreferencesToOpenRequests(requests, adoptionIds, preferences)
-    const conflict = preferences.billingOffice && updated.some((request) =>
-      adoptionIds.includes(request.id) && !request.billingOffice,
-    )
     adoptionIds.forEach(invalidatePreview)
     setRequests(updated)
-    setNotice(conflict ? officeConflictNotice : '')
   }
 
-  const completeBackupImport = (updated: OpenRequest[], importedPreferences?: Preferences) => {
+  const completeBackupImport = (updated: ReimbursementRequest[], importedPreferences?: Preferences) => {
     for (const request of requests) {
       if (!updated.includes(request)) invalidatePreview(request.id)
     }
@@ -277,9 +291,10 @@ export default function App() {
     setRequests(updated)
     setRequestsError('')
     setRequestSaveError('')
-    if (!updated.some((request) => request.id === activeRequestId)) {
-      setActiveRequestId(updated[0].id)
-    }
+    const selected = updated.find((request) => request.id === activeRequestId && request.status === requestTab)
+      ?? updated.find((request) => request.status === requestTab)
+      ?? updated[0]
+    setActiveRequestId(selected.id)
     setExpandedReceiptId(null)
     setAdoptionIds([])
     if (importedPreferences) {
@@ -289,6 +304,7 @@ export default function App() {
   }
 
   const addActiveReceipt = () => {
+    if (activeRequest.status !== 'open' || submissionBusy) return
     try {
       const updatedRequest = addReceipt(activeRequest, {
         number: activeRequest.automaticReceiptNumbering ? nextReceiptNumber(activeRequest.receipts) : '',
@@ -313,6 +329,7 @@ export default function App() {
     receiptId: string,
     changes: Partial<Omit<Receipt, 'id'>>,
   ) => {
+    if (activeRequest.status !== 'open' || submissionBusy) return
     invalidatePreview(activeRequest.id)
     setRequests((current) =>
       current.map((request) =>
@@ -322,6 +339,7 @@ export default function App() {
   }
 
   const removeActiveReceipt = (receiptId: string) => {
+    if (activeRequest.status !== 'open' || submissionBusy) return
     invalidatePreview(activeRequest.id)
     if (expandedReceiptId === receiptId) setExpandedReceiptId(null)
     setRequests((current) =>
@@ -338,13 +356,12 @@ export default function App() {
     })
   }
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
+  const validateRequest = (): boolean => {
     setError('')
 
     if (activeRequest.receipts.length > 10) {
       setError('Für die PDF-Erzeugung sind höchstens zehn Belege erlaubt. Bitte entferne überzählige Belege.')
-      return
+      return false
     }
     const missingFields: string[] = []
     if (!activeRequest.applicantName.trim()) {
@@ -355,55 +372,180 @@ export default function App() {
     }
     if (missingFields.length > 0) {
       setError(missingFields.join(' '))
-      return
+      return false
     }
     if (activeRequest.receipts.length === 0
-      || activeRequest.receipts.some((receipt) =>
-        !receipt.number.trim() || !receipt.date.trim()
-        || !receipt.description.trim() || !receipt.amount.trim())) {
+      || activeRequest.receipts.some((receipt) => !hasReceiptFields(receipt))) {
       setError('Alle Belegfelder sind erforderlich.')
-      return
+      return false
+    }
+    if (activeRequest.receipts.some((receipt) => parseReceiptAmount(receipt.amount) === null)) {
+      setError('Bitte für jeden Beleg einen gültigen Betrag eingeben.')
+      return false
     }
     if (!activeRequest.donationWaiver && !activeRequest.iban.trim()) {
       setError('Bei Erstattung ist die IBAN erforderlich.')
-      return
+      return false
     }
+    return true
+  }
 
+  const generatePdf = async (request: ReimbursementRequest): Promise<Uint8Array> => {
+    const response = await fetch(`${import.meta.env.BASE_URL}reference/Gospelhouse-Antrag-Kostenerstattung.pdf`)
+    if (!response.ok) {
+      throw new Error(`Vorlage konnte nicht geladen werden (${response.status}).`)
+    }
+    const pdfData: ReimbursementData = {
+      applicantName: request.applicantName,
+      email: request.email,
+      iban: request.iban,
+      donationWaiver: request.donationWaiver,
+      billingOffice: request.billingOffice,
+      receipts: request.receipts.map((receipt) => ({
+        number: receipt.number,
+        date: formatDate(receipt.date, request.dateFormat),
+        description: receipt.description,
+        amount: receipt.amount,
+      })),
+    }
+    return createReimbursementPdf(
+      new Uint8Array(await response.arrayBuffer()),
+      pdfData,
+    )
+  }
+
+  const showPdf = (requestId: string, pdf: Uint8Array, print: boolean) => {
+    const pdfBuffer = new ArrayBuffer(pdf.byteLength)
+    new Uint8Array(pdfBuffer).set(pdf)
+    const url = URL.createObjectURL(new Blob([pdfBuffer], { type: 'application/pdf' }))
+    autoPrintRequest.current = print ? requestId : null
+    setPreviewUrls((current) => {
+      if (current[requestId]) URL.revokeObjectURL(current[requestId])
+      return { ...current, [requestId]: url }
+    })
+  }
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (activeRequest.status !== 'open' || submissionBusy || !validateRequest()) return
     const revision = previewRevisions.current[activeRequest.id] ?? 0
     try {
-      const response = await fetch(`${import.meta.env.BASE_URL}reference/Gospelhouse-Antrag-Kostenerstattung.pdf`)
-      if (!response.ok) {
-        throw new Error(`Vorlage konnte nicht geladen werden (${response.status}).`)
-      }
-      const pdfData: ReimbursementData = {
-        applicantName: activeRequest.applicantName,
-        email: activeRequest.email,
-        iban: activeRequest.iban,
-        donationWaiver: activeRequest.donationWaiver,
-        billingOffice: activeRequest.billingOffice,
-        receipts: activeRequest.receipts.map((receipt) => ({
-          number: receipt.number,
-          date: formatDate(receipt.date, activeRequest.dateFormat),
-          description: receipt.description,
-          amount: receipt.amount,
-        })),
-      }
-      const pdf = await createReimbursementPdf(
-        new Uint8Array(await response.arrayBuffer()),
-        pdfData,
-      )
+      const pdf = await generatePdf(activeRequest)
       if ((previewRevisions.current[activeRequest.id] ?? 0) !== revision) return
-      const pdfBuffer = new ArrayBuffer(pdf.byteLength)
-      new Uint8Array(pdfBuffer).set(pdf)
-      const url = URL.createObjectURL(new Blob([pdfBuffer], { type: 'application/pdf' }))
-      setPreviewUrls((current) => ({ ...current, [activeRequest.id]: url }))
+      showPdf(activeRequest.id, pdf, false)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Das PDF konnte nicht erzeugt werden.')
     }
   }
 
+  const submitRequest = async () => {
+    if (submissionBusy || (activeRequest.status === 'submitted' && activeRequest.submittedPdf)
+      || (activeRequest.status === 'open' && !validateRequest())) return
+    setError('')
+    const request = {
+      ...activeRequest, status: 'submitted' as const, submittedPdf: null,
+      submittedDate: activeRequest.status === 'open' ? currentDateExample('iso') : activeRequest.submittedDate,
+    }
+    const submitted = requests.map((item) => item.id === request.id ? request : item)
+    if (!persistRequests(submitted)) return
+    invalidatePreview(request.id)
+    setRequests(submitted)
+    setRequestTab('submitted')
+    if (activeRequest.status === 'open') {
+      setExpandedOccurrence(JSON.stringify(['office', request.billingOffice, request.id]))
+      setAutoOpenOffice(request.billingOffice)
+    }
+    setSubmissionBusy(true)
+    let pdf: Uint8Array
+    let saveFailed = false
+    try {
+      pdf = await generatePdf(request)
+      const submittedPdf = btoa(Array.from(pdf, (byte) => String.fromCharCode(byte)).join(''))
+      const saved = submitted.map((item) => item.id === request.id ? { ...item, submittedPdf } : item)
+      if (!persistRequests(saved)) {
+        saveFailed = true
+        throw new Error('Das erzeugte PDF konnte nicht lokal gespeichert werden.')
+      }
+      setRequests(saved)
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : 'Das PDF konnte nicht erzeugt werden.'
+      const keepSubmitted = window.confirm(`${message}\n\nSoll der Antrag ohne PDF als eingereicht markiert bleiben?`)
+      if (!keepSubmitted) {
+        const reopened = submitted.map((item) => item.id === request.id
+          ? { ...item, status: 'open' as const, submittedPdf: null, submittedDate: null } : item)
+        if (persistRequests(reopened)) {
+          setRequests(reopened)
+          setRequestTab('open')
+        }
+        else saveFailed = true
+      }
+      setError(`${message} ${saveFailed
+        ? 'Bitte überprüfe den Antragsstatus und die lokale Speicherung.'
+        : keepSubmitted ? 'Der Antrag bleibt ohne PDF eingereicht.' : 'Der Antrag ist wieder offen.'}`)
+      return
+    } finally {
+      setSubmissionBusy(false)
+    }
+    try {
+      showPdf(request.id, pdf, true)
+    } catch (caught) {
+      setError(`Das PDF wurde gespeichert, aber die Vorschau konnte nicht geöffnet werden. ${caught instanceof Error ? caught.message : ''}`)
+    }
+  }
+
+  const withdrawRequest = () => {
+    if (!window.confirm('Antrag zurückziehen? Das gespeicherte eingereichte PDF wird verworfen.')) return
+    const updated = requests.map((request) => request.id === activeRequest.id
+      ? { ...request, status: 'open' as const, submittedPdf: null, submittedDate: null } : request)
+    if (!persistRequests(updated)) return
+    invalidatePreview(activeRequest.id)
+    setRequests(updated)
+    setRequestTab('open')
+    setExpandedOccurrence(null)
+    setAutoOpenOffice(null)
+    setError('')
+  }
+
+  const selectRequestTab = (tab: 'open' | 'submitted') => {
+    setRequestTab(tab)
+    const selected = requests.find((request) => request.status === tab && request.id === activeRequestId)
+      ?? requests.find((request) => request.status === tab)
+    if (selected) setActiveRequestId(selected.id)
+    setExpandedReceiptId(null)
+    setExpandedOccurrence(null)
+    setAutoOpenOffice(null)
+    setError('')
+  }
+
+  const saveManualSubmissionDate = () => {
+    if (activeRequest.status !== 'submitted' || activeRequest.submittedDate !== null || submissionBusy) return
+    const value = manualSubmissionDate.requestId === activeRequest.id ? manualSubmissionDate.value : ''
+    if (!isValidDate(value)) {
+      setError('Bitte ein gültiges Datum im Format TT.MM.JJJJ oder JJJJ-MM-TT eingeben.')
+      return
+    }
+    const submittedDate = formatDate(value, 'iso')
+    if (!window.confirm(`Einreichungsdatum ${formatDate(submittedDate, activeRequest.dateFormat)} speichern? Das Datum kann später nicht geändert werden.`)) return
+    const updated = requests.map((request) => request.id === activeRequest.id ? { ...request, submittedDate } : request)
+    if (!persistRequests(updated)) return
+    setRequests(updated)
+    setManualSubmissionDate({ requestId: '', value: '' })
+    setError('')
+  }
+
+  const printPreview = () => {
+    try {
+      const target = previewFrameRef.current?.contentWindow
+      if (!target) throw new Error('Die PDF-Vorschau ist nicht verfügbar.')
+      target.focus()
+      target.print()
+    } catch (caught) {
+      setError(`${caught instanceof Error ? caught.message : 'Der Druckdialog konnte nicht geöffnet werden.'} Bitte verwende die Druckfunktion der PDF-Vorschau.`)
+    }
+  }
+
   const settingsButton = (
-    <button type="button" className="settings-button" onClick={openConfiguration} aria-label="Einstellungen" title="Einstellungen">
+    <button type="button" className="settings-button" onClick={openConfiguration} disabled={submissionBusy} aria-label="Einstellungen" title="Einstellungen">
       <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <circle cx="12" cy="12" r="3" />
         <path d="M10 2h4l.4 2.1 1.7.7 1.8-1.2 2.8 2.8-1.2 1.8.7 1.7 2.1.4v4l-2.1.4-.7 1.7 1.2 1.8-2.8 2.8-1.8-1.2-1.7.7-.4 2.1h-4l-.4-2.1-1.7-.7-1.8 1.2-2.8-2.8 1.2-1.8-.7-1.7L2 14v-4l2.1-.4.7-1.7-1.2-1.8 2.8-2.8 1.8 1.2 1.7-.7z" />
@@ -411,9 +553,283 @@ export default function App() {
     </button>
   )
 
+  const pdfPreview = previewUrl && (
+    <section className="pdf-preview">
+      <h2>PDF-Vorschau</h2>
+      <iframe
+        ref={previewFrameRef}
+        title="PDF-Vorschau"
+        src={previewUrl}
+        onLoad={() => {
+          if (autoPrintRequest.current === activeRequest.id) {
+            autoPrintRequest.current = null
+            printPreview()
+          }
+        }}
+      />
+      <button type="button" onClick={printPreview}>PDF drucken</button>
+      <a href={previewUrl} download="Gospelhouse-Antrag-Kostenerstattung.pdf" role="link">
+        PDF herunterladen
+      </a>
+    </section>
+  )
+
+  const requestDetails = (
+      <>
+      <form onSubmit={submit} noValidate>
+        <p>Status: {activeRequest.status === 'open' ? 'Offen' : 'Eingereicht'}</p>
+        {activeRequest.status === 'submitted' && (activeRequest.submittedDate ? (
+          <p>Einreichungsdatum: {formatDate(activeRequest.submittedDate, activeRequest.dateFormat)}</p>
+        ) : (
+          <>
+            <label>
+              Einreichungsdatum nachtragen
+              <input value={manualSubmissionDate.requestId === activeRequest.id ? manualSubmissionDate.value : ''}
+                placeholder={activeRequest.dateFormat === 'german' ? 'TT.MM.JJJJ' : 'JJJJ-MM-TT'}
+                disabled={submissionBusy}
+                onChange={(event) => setManualSubmissionDate({ requestId: activeRequest.id, value: event.target.value })} />
+            </label>
+            <p>Das Datum kann nach dem Speichern nicht geändert werden.</p>
+            <button type="button" disabled={submissionBusy} onClick={saveManualSubmissionDate}>Einreichungsdatum speichern</button>
+          </>
+        ))}
+        {activeRequest.status === 'submitted' && !activeRequest.submittedPdf && (
+          <p>Für diesen eingereichten Antrag ist kein PDF gespeichert. Du kannst es erneut erzeugen.</p>
+        )}
+        <section className="form-section">
+        <h2 className="form-section-heading">
+        <button
+          type="button"
+          className="form-section-toggle"
+          aria-expanded={applicantDetailsOpen}
+          aria-controls={applicantDetailsOpen ? 'applicant-details' : undefined}
+          onClick={() => setApplicantDetailsOpen(!applicantDetailsOpen)}
+        >
+          <span><span aria-hidden="true">{applicantDetailsOpen ? '▾' : '▸'} </span>Antragsdaten</span>
+        </button>
+        </h2>
+        {applicantDetailsOpen && (
+        <div id="applicant-details" className="form-section-content applicant-details">
+        <label>
+          Abrechnungsstelle
+          <select
+            value={activeRequest.billingOffice}
+            disabled={activeRequest.status === 'submitted' || submissionBusy}
+            onChange={(event) => updateActiveRequestField(
+              'billingOffice',
+              event.target.value,
+            )}
+          >
+            <option value="">Bitte wählen</option>
+            {billingOffices.map((office) => (
+              <option key={office} value={office}>{office}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Name, Vorname
+          <input
+            value={activeRequest.applicantName}
+            disabled={activeRequest.status === 'submitted' || submissionBusy}
+            onChange={(event) => updateActiveRequestField('applicantName', event.target.value)}
+          />
+        </label>
+        <label>
+          E-Mail-Adresse
+          <input
+            type="email"
+            value={activeRequest.email}
+            disabled={activeRequest.status === 'submitted' || submissionBusy}
+            onChange={(event) => updateActiveRequestField('email', event.target.value)}
+          />
+        </label>
+        <label className="donation-waiver-option">
+          <span>Spende - Verzicht auf Erstattung</span>
+          <input
+            type="checkbox"
+            checked={activeRequest.donationWaiver}
+            disabled={activeRequest.status === 'submitted' || submissionBusy}
+            onChange={(event) => updateActiveRequestField(
+              'donationWaiver',
+              event.target.checked,
+            )}
+          />
+        </label>
+        <label>
+          IBAN
+          <input
+            value={activeRequest.iban}
+            disabled={activeRequest.status === 'submitted' || submissionBusy}
+            onChange={(event) => updateActiveRequestField('iban', event.target.value)}
+            required={!activeRequest.donationWaiver}
+          />
+        </label>
+        </div>
+        )}
+        </section>
+
+        <section className="form-section">
+        <h2 className="form-section-heading">
+        <button
+          type="button"
+          className="form-section-toggle"
+          aria-expanded={receiptsOpen}
+          aria-controls={receiptsOpen ? 'receipt-section' : undefined}
+          onClick={() => setReceiptsOpen(!receiptsOpen)}
+        >
+          <span><span aria-hidden="true">{receiptsOpen ? '▾' : '▸'} </span>Belege </span>
+          <span className="form-section-total">
+            Gesamtbetrag: {formatReceiptAmount(String(calculateReceiptTotal(activeRequest.receipts)))} €
+          </span>
+        </button>
+        </h2>
+        {hasDuplicateReceiptNumbers(activeRequest.receipts) && (
+          <p role="status" className="form-section-warning">Belegnummern sind mehrfach vergeben. Das PDF kann trotzdem erzeugt werden.</p>
+        )}
+        {invalidDateIds.size > 0 && (
+          <p id="receipt-date-warning" role="status" className="form-section-warning">
+            Ungültige oder nicht eindeutig lesbare Datumsangaben bleiben unverändert. Das PDF kann trotzdem erzeugt werden.
+          </p>
+        )}
+        {receiptsOpen && (
+        <div id="receipt-section" className="form-section-content">
+        {activeRequest.receipts.map((receipt, index) => (
+          <section className={`receipt${invalidDateIds.has(receipt.id) ? ' receipt--invalid-date' : ''}`} key={receipt.id}>
+            <div className="receipt-row">
+              <button
+                type="button"
+                className="receipt-summary"
+                aria-label={`Beleg ${receipt.number || index + 1} ${receipt.date} ${receipt.description} ${receipt.amount} €${invalidDateIds.has(receipt.id) ? ', Ungültiges Datum' : ''}`}
+                aria-expanded={expandedReceiptId === receipt.id}
+                aria-controls={expandedReceiptId === receipt.id ? `receipt-${receipt.id}` : undefined}
+                onClick={() => setExpandedReceiptId(
+                  expandedReceiptId === receipt.id ? null : receipt.id,
+                )}
+              >
+                <span aria-hidden="true">{expandedReceiptId === receipt.id ? '▾' : '▸'}</span>
+                <span>{receipt.number}</span>
+                <span>{receipt.date}</span>
+                <span className="receipt-description">{receipt.description}</span>
+                <span className="receipt-amount">{receipt.amount} €</span>
+              </button>
+              <button
+                type="button"
+                className="delete-receipt"
+                aria-label={`Beleg ${index + 1} löschen`}
+                disabled={activeRequest.status === 'submitted' || submissionBusy}
+                onClick={() => removeActiveReceipt(receipt.id)}
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v7m4-7v7" />
+                </svg>
+              </button>
+            </div>
+            {expandedReceiptId === receipt.id && (
+            <div id={`receipt-${receipt.id}`} className="receipt-fields">
+          <label>
+            Belegnummer
+            <input
+              value={receipt.number}
+              disabled={activeRequest.status === 'submitted' || submissionBusy}
+              onChange={(event) => updateActiveReceipt(receipt.id, {
+                number: event.target.value,
+              })}
+            />
+          </label>
+          <label>
+            Datum
+            <input
+              value={receipt.date}
+              disabled={activeRequest.status === 'submitted' || submissionBusy}
+              placeholder={activeRequest.dateFormat === 'german' ? 'TT.MM.JJJJ' : 'JJJJ-MM-TT'}
+              aria-invalid={invalidDateIds.has(receipt.id) || undefined}
+              aria-describedby={invalidDateIds.has(receipt.id) ? 'receipt-date-warning' : undefined}
+              onChange={(event) => updateActiveReceipt(receipt.id, {
+                date: event.target.value,
+              })}
+              onBlur={(event) => updateActiveReceipt(receipt.id, {
+                date: formatDate(event.target.value, activeRequest.dateFormat),
+              })}
+            />
+          </label>
+          <label>
+            Beschreibung
+            <input
+              value={receipt.description}
+              disabled={activeRequest.status === 'submitted' || submissionBusy}
+              onChange={(event) => updateActiveReceipt(receipt.id, {
+                description: event.target.value,
+              })}
+            />
+          </label>
+          <label>
+            Betrag
+            <input
+              value={receipt.amount}
+              disabled={activeRequest.status === 'submitted' || submissionBusy}
+              onChange={(event) => updateActiveReceipt(receipt.id, {
+                amount: event.target.value,
+              })}
+              onBlur={(event) => updateActiveReceipt(receipt.id, {
+                amount: formatReceiptAmount(event.target.value),
+              })}
+            />
+          </label>
+            </div>
+            )}
+          </section>
+        ))}
+
+        <p>Automatische Belegnummerierung für diesen Antrag: {activeRequest.automaticReceiptNumbering ? 'aktiviert' : 'deaktiviert'}</p>
+        <button
+          type="button"
+          onClick={addActiveReceipt}
+          disabled={activeRequest.status === 'submitted' || submissionBusy || activeRequest.receipts.length >= 10}
+        >
+          Beleg hinzufügen
+        </button>
+        <button type="button" onClick={renumberReceipts} disabled={activeRequest.status === 'submitted' || submissionBusy || activeRequest.receipts.length === 0}>
+          Belege neu nummerieren
+        </button>
+        </div>
+        )}
+        </section>
+
+        {activeRequest.status === 'open' ? (
+          <>
+            <button type="submit" disabled={submissionBusy}>PDF erzeugen</button>
+            {!hasValidReceipt && <p id="submit-receipt-hint">Für das Einreichen ist mindestens ein vollständiger Beleg mit gültigem Betrag erforderlich.</p>}
+            <button type="button" onClick={submitRequest} disabled={submissionBusy || !hasValidReceipt}
+              aria-describedby={!hasValidReceipt ? 'submit-receipt-hint' : undefined}>Einreichen</button>
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={withdrawRequest} disabled={submissionBusy}>Antrag zurückziehen</button>
+            {activeRequest.submittedPdf ? (
+              <button type="button" onClick={() => {
+                if (!activeRequest.submittedPdf) {
+                  setError('Das eingereichte PDF ist nicht verfügbar.')
+                  return
+                }
+                const bytes = Uint8Array.from(atob(activeRequest.submittedPdf), (character) => character.charCodeAt(0))
+                showPdf(activeRequest.id, bytes, false)
+              }} disabled={submissionBusy}>Eingereichtes PDF anzeigen</button>
+            ) : (
+              <button type="button" onClick={submitRequest} disabled={submissionBusy}>PDF erneut erzeugen und drucken</button>
+            )}
+          </>
+        )}
+      </form>
+      {pdfPreview}
+      </>
+  )
+
   return (
     <main>
-      <h1>GH MyReceipts</h1>
+      <header className="app-header">
+        <h1>GH MyReceipts</h1>
+        {!configurationOpen && settingsButton}
+      </header>
       {preferencesError && <p role="alert">{preferencesError}</p>}
       {requestsError && <p role="alert">{requestsError}</p>}
       {requestSaveError && (
@@ -422,7 +838,7 @@ export default function App() {
           <button type="button" onClick={() => persistRequests(requests)}>Anträge erneut speichern</button>
         </div>
       )}
-      {notice && <p role="status">{notice}</p>}
+      {!configurationOpen && error && <p role="alert">{error}</p>}
       {configurationOpen ? (
         <section className="configuration">
           <button type="button" onClick={closeConfiguration} disabled={backupActive}>
@@ -537,15 +953,18 @@ export default function App() {
           </label>
           <fieldset>
             <legend>Offene Anträge übernehmen</legend>
-            {requests.map((request) => (
+            {requests.filter((request) => request.status === 'open').map((request, index) => (
               <label key={request.id}>
                 <input
                   type="checkbox"
                   checked={adoptionIds.includes(request.id)}
                   onChange={() => toggleRequestAdoption(request.id)}
                   aria-label="Vorgabe übernehmen"
+                  aria-describedby={`adoption-request-${index}`}
                 />
-                {request.billingOffice || 'Bitte Abrechnungsstelle wählen'}
+                <span id={`adoption-request-${index}`}>
+                  {request.billingOffice || 'Bitte Abrechnungsstelle wählen'} · {request.applicantName || 'ohne Namen'} · {index + 1}
+                </span>
               </label>
             ))}
           </fieldset>
@@ -564,238 +983,79 @@ export default function App() {
             )}
           />
         </section>
-      ) : requestsError ? (
-        settingsButton
-      ) : (
+      ) : requestsError ? null : (
       <>
       <aside>
-        <h2>Offene Anträge</h2>
-        {requests.map((request) => (
+        <div className="request-tabs" role="tablist" aria-label="Anträge">
+          {(['open', 'submitted'] as const).map((tab) => (
+            <button
+              key={tab}
+              id={`request-tab-${tab}`}
+              type="button"
+              role="tab"
+              aria-selected={requestTab === tab}
+              aria-controls="request-tab-panel"
+              tabIndex={requestTab === tab ? 0 : -1}
+              disabled={submissionBusy}
+              onClick={() => selectRequestTab(tab)}
+              onKeyDown={(event) => {
+                if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+                event.preventDefault()
+                const next = event.key === 'Home' ? 'open' : event.key === 'End' ? 'submitted'
+                  : tab === 'open' ? 'submitted' : 'open'
+                selectRequestTab(next)
+                document.getElementById(`request-tab-${next}`)?.focus()
+              }}
+            >
+              {tab === 'open' ? 'Offene Anträge' : 'Eingereichte Anträge'}
+            </button>
+          ))}
+        </div>
+        <div className="request-list" id="request-tab-panel" role="tabpanel" aria-labelledby={`request-tab-${requestTab}`}>
+        {requests.filter((request) => request.status === requestTab).length === 0 && (
+          <p>Keine {requestTab === 'open' ? 'offenen' : 'eingereichten'} Anträge vorhanden.</p>
+        )}
+        {requestTab === 'submitted' && (
+          <SubmittedRequestList requests={requests.filter((request) => request.status === 'submitted')}
+            activeRequestId={activeRequest.id} dateFormat={preferences.dateFormat} disabled={submissionBusy}
+            expandedOccurrence={expandedOccurrence} autoOpenOffice={autoOpenOffice} details={requestDetails}
+            onDelete={deleteRequest}
+            onGroupingChange={() => {
+              setExpandedOccurrence(null)
+              setAutoOpenOffice(null)
+            }}
+            onToggle={(id, occurrence) => {
+              setActiveRequestId(id)
+              setExpandedOccurrence((current) => current === occurrence ? null : occurrence)
+              setExpandedReceiptId(null)
+              setError('')
+            }} />
+        )}
+        {requestTab === 'open' && requests.filter((request) => request.status === 'open').map((request, index, visibleRequests) => (
           <button
             type="button"
             key={request.id}
             className={request.id === activeRequest.id ? 'active-request' : ''}
+            disabled={submissionBusy}
             onClick={() => {
               setActiveRequestId(request.id)
               setExpandedReceiptId(null)
             }}
           >
-            {request.billingOffice || 'Bitte Abrechnungsstelle wählen'}
+            {request.billingOffice || (requestTab === 'open' ? 'Bitte Abrechnungsstelle wählen' : 'Keine Abrechnungsstelle')}
+            {visibleRequests.filter((item) => item.billingOffice === request.billingOffice).length > 1
+              ? ` · ${request.applicantName || 'ohne Namen'} · ${index + 1}` : ''}
           </button>
         ))}
-        <button type="button" onClick={createRequest}>Neuen Antrag erstellen</button>
-        <button type="button" onClick={deleteRequest}>Antrag löschen</button>
-        {settingsButton}
+        {requestTab === 'open' && (
+          <button type="button" onClick={createRequest} disabled={submissionBusy}>Neuen Antrag erstellen</button>
+        )}
+        </div>
+        {requestTab === 'open' && (
+          <button type="button" onClick={() => deleteRequest(activeRequest)} disabled={submissionBusy || activeRequest.status !== requestTab}>Antrag löschen</button>
+        )}
       </aside>
-      <form onSubmit={submit} noValidate>
-        <section className="form-section">
-        <h2 className="form-section-heading">
-        <button
-          type="button"
-          className="form-section-toggle"
-          aria-expanded={applicantDetailsOpen}
-          aria-controls={applicantDetailsOpen ? 'applicant-details' : undefined}
-          onClick={() => setApplicantDetailsOpen(!applicantDetailsOpen)}
-        >
-          <span><span aria-hidden="true">{applicantDetailsOpen ? '▾' : '▸'} </span>Antragsdaten</span>
-        </button>
-        </h2>
-        {applicantDetailsOpen && (
-        <div id="applicant-details" className="form-section-content applicant-details">
-        <label>
-          Abrechnungsstelle
-          <select
-            value={activeRequest.billingOffice}
-            onChange={(event) => updateActiveRequestField(
-              'billingOffice',
-              event.target.value,
-            )}
-          >
-            <option value="">Bitte wählen</option>
-            {availableBillingOffices.map((office) => (
-              <option key={office} value={office}>{office}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Name, Vorname
-          <input
-            value={activeRequest.applicantName}
-            onChange={(event) => updateActiveRequestField('applicantName', event.target.value)}
-          />
-        </label>
-        <label>
-          E-Mail-Adresse
-          <input
-            type="email"
-            value={activeRequest.email}
-            onChange={(event) => updateActiveRequestField('email', event.target.value)}
-          />
-        </label>
-        <label className="donation-waiver-option">
-          <span>Spende - Verzicht auf Erstattung</span>
-          <input
-            type="checkbox"
-            checked={activeRequest.donationWaiver}
-            onChange={(event) => updateActiveRequestField(
-              'donationWaiver',
-              event.target.checked,
-            )}
-          />
-        </label>
-        <label>
-          IBAN
-          <input
-            value={activeRequest.iban}
-            onChange={(event) => updateActiveRequestField('iban', event.target.value)}
-            required={!activeRequest.donationWaiver}
-          />
-        </label>
-        </div>
-        )}
-        </section>
-
-        <section className="form-section">
-        <h2 className="form-section-heading">
-        <button
-          type="button"
-          className="form-section-toggle"
-          aria-expanded={receiptsOpen}
-          aria-controls={receiptsOpen ? 'receipt-section' : undefined}
-          onClick={() => setReceiptsOpen(!receiptsOpen)}
-        >
-          <span><span aria-hidden="true">{receiptsOpen ? '▾' : '▸'} </span>Belege </span>
-          <span className="form-section-total">
-            Gesamtbetrag: {formatReceiptAmount(String(calculateReceiptTotal(activeRequest.receipts)))} €
-          </span>
-        </button>
-        </h2>
-        {hasDuplicateReceiptNumbers(activeRequest.receipts) && (
-          <p role="status" className="form-section-warning">Belegnummern sind mehrfach vergeben. Das PDF kann trotzdem erzeugt werden.</p>
-        )}
-        {invalidDateIds.size > 0 && (
-          <p id="receipt-date-warning" role="status" className="form-section-warning">
-            Ungültige oder nicht eindeutig lesbare Datumsangaben bleiben unverändert. Das PDF kann trotzdem erzeugt werden.
-          </p>
-        )}
-        {receiptsOpen && (
-        <div id="receipt-section" className="form-section-content">
-        {activeRequest.receipts.map((receipt, index) => (
-          <section className={`receipt${invalidDateIds.has(receipt.id) ? ' receipt--invalid-date' : ''}`} key={receipt.id}>
-            <div className="receipt-row">
-              <button
-                type="button"
-                className="receipt-summary"
-                aria-label={`Beleg ${receipt.number || index + 1} ${receipt.date} ${receipt.description} ${receipt.amount} €${invalidDateIds.has(receipt.id) ? ', Ungültiges Datum' : ''}`}
-                aria-expanded={expandedReceiptId === receipt.id}
-                aria-controls={expandedReceiptId === receipt.id ? `receipt-${receipt.id}` : undefined}
-                onClick={() => setExpandedReceiptId(
-                  expandedReceiptId === receipt.id ? null : receipt.id,
-                )}
-              >
-                <span aria-hidden="true">{expandedReceiptId === receipt.id ? '▾' : '▸'}</span>
-                <span>{receipt.number}</span>
-                <span>{receipt.date}</span>
-                <span className="receipt-description">{receipt.description}</span>
-                <span className="receipt-amount">{receipt.amount} €</span>
-              </button>
-              <button
-                type="button"
-                className="delete-receipt"
-                aria-label={`Beleg ${index + 1} löschen`}
-                onClick={() => removeActiveReceipt(receipt.id)}
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v7m4-7v7" />
-                </svg>
-              </button>
-            </div>
-            {expandedReceiptId === receipt.id && (
-            <div id={`receipt-${receipt.id}`} className="receipt-fields">
-          <label>
-            Belegnummer
-            <input
-              value={receipt.number}
-              onChange={(event) => updateActiveReceipt(receipt.id, {
-                number: event.target.value,
-              })}
-            />
-          </label>
-          <label>
-            Datum
-            <input
-              value={receipt.date}
-              placeholder={activeRequest.dateFormat === 'german' ? 'TT.MM.JJJJ' : 'JJJJ-MM-TT'}
-              aria-invalid={invalidDateIds.has(receipt.id) || undefined}
-              aria-describedby={invalidDateIds.has(receipt.id) ? 'receipt-date-warning' : undefined}
-              onChange={(event) => updateActiveReceipt(receipt.id, {
-                date: event.target.value,
-              })}
-              onBlur={(event) => updateActiveReceipt(receipt.id, {
-                date: formatDate(event.target.value, activeRequest.dateFormat),
-              })}
-            />
-          </label>
-          <label>
-            Beschreibung
-            <input
-              value={receipt.description}
-              onChange={(event) => updateActiveReceipt(receipt.id, {
-                description: event.target.value,
-              })}
-            />
-          </label>
-          <label>
-            Betrag
-            <input
-              value={receipt.amount}
-              onChange={(event) => updateActiveReceipt(receipt.id, {
-                amount: event.target.value,
-              })}
-              onBlur={(event) => updateActiveReceipt(receipt.id, {
-                amount: formatReceiptAmount(event.target.value),
-              })}
-            />
-          </label>
-            </div>
-            )}
-          </section>
-        ))}
-
-        <p>Automatische Belegnummerierung für diesen Antrag: {activeRequest.automaticReceiptNumbering ? 'aktiviert' : 'deaktiviert'}</p>
-        <button
-          type="button"
-          onClick={addActiveReceipt}
-          disabled={activeRequest.receipts.length >= 10}
-        >
-          Beleg hinzufügen
-        </button>
-        <button type="button" onClick={renumberReceipts} disabled={activeRequest.receipts.length === 0}>
-          Belege neu nummerieren
-        </button>
-        </div>
-        )}
-        </section>
-
-        {error && <p role="alert">{error}</p>}
-        <button type="submit">PDF erzeugen</button>
-      </form>
-      {previewUrl && (
-        <section className="pdf-preview">
-          <h2>PDF-Vorschau</h2>
-          <iframe
-            title="PDF-Vorschau"
-            src={previewUrl}
-          />
-          <a
-            href={previewUrl}
-            download="Gospelhouse-Antrag-Kostenerstattung.pdf"
-            role="link"
-          >
-            PDF herunterladen
-          </a>
-        </section>
-      )}
+      {requestTab === 'open' && activeRequest.status === 'open' && requestDetails}
       </>
       )}
     </main>

@@ -4,10 +4,10 @@ import {
   calculateReceiptTotal,
   createOpenRequest,
   formatReceiptAmount,
-  loadOpenRequests,
+  loadRequests,
   nextReceiptNumber,
   removeReceipt,
-  saveOpenRequests,
+  saveRequests,
   updateReceipt,
 } from './requestStore'
 
@@ -67,13 +67,13 @@ describe('open request storage', () => {
   test('stores and loads multiple open requests locally', () => {
     const first = createOpenRequest()
     const second = createOpenRequest()
-    saveOpenRequests([first, second])
-    expect(loadOpenRequests()).toHaveLength(2)
+    saveRequests([first, second])
+    expect(loadRequests()).toHaveLength(2)
   })
 
   test('reports invalid stored requests without overwriting them', () => {
     localStorage.setItem('gh-myreceipts.open-requests.v1', '{invalid')
-    expect(() => loadOpenRequests()).toThrow()
+    expect(() => loadRequests()).toThrow()
     expect(localStorage.getItem('gh-myreceipts.open-requests.v1')).toBe('{invalid')
   })
 
@@ -81,7 +81,38 @@ describe('open request storage', () => {
     const request = createOpenRequest()
     const { automaticReceiptNumbering: _, ...legacy } = request
     localStorage.setItem('gh-myreceipts.open-requests.v1', JSON.stringify([legacy]))
-    expect(loadOpenRequests()[0].automaticReceiptNumbering).toBe(true)
+    expect(loadRequests()[0].automaticReceiptNumbering).toBe(true)
+  })
+
+  test('retains submitted PDF data and restores older requests as open', () => {
+    const request = createOpenRequest()
+    const submitted = { ...request, status: 'submitted' as const, submittedPdf: 'JVBERi0xLjQ=' }
+    saveRequests([submitted])
+    expect(loadRequests()[0]).toEqual(submitted)
+    const legacy = { ...request }
+    delete (legacy as Partial<typeof legacy>).submittedPdf
+    localStorage.setItem('gh-myreceipts.open-requests.v1', JSON.stringify([legacy]))
+    expect(loadRequests()[0]).toMatchObject({ status: 'open', submittedPdf: null })
+  })
+
+  test('rejects invalid submitted PDF data instead of discarding it', () => {
+    const request = { ...createOpenRequest(), status: 'submitted', submittedPdf: 'not-a-pdf' }
+    localStorage.setItem('gh-myreceipts.open-requests.v1', JSON.stringify([request]))
+    expect(() => loadRequests()).toThrow()
+    expect(localStorage.getItem('gh-myreceipts.open-requests.v1')).toContain('not-a-pdf')
+  })
+
+  test('preserves valid submission dates, migrates missing dates, and rejects invalid ones', () => {
+    const submitted = { ...createOpenRequest(), status: 'submitted' as const, submittedDate: '2026-12-22' }
+    saveRequests([submitted])
+    expect(loadRequests()[0]).toMatchObject({ submittedDate: '2026-12-22' })
+    const { submittedDate: _, ...legacy } = submitted
+    localStorage.setItem('gh-myreceipts.open-requests.v1', JSON.stringify([legacy]))
+    expect(loadRequests()[0]).toMatchObject({ submittedDate: null })
+    localStorage.setItem('gh-myreceipts.open-requests.v1', JSON.stringify([{ ...submitted, submittedDate: '2026-02-31' }]))
+    expect(() => loadRequests()).toThrow()
+    localStorage.setItem('gh-myreceipts.open-requests.v1', JSON.stringify([{ ...submitted, status: 'open' }]))
+    expect(() => loadRequests()).toThrow()
   })
 
   test('migrates legacy requests without losing unclear dates', () => {
@@ -93,7 +124,7 @@ describe('open request storage', () => {
         id: String(index), number: '', date, description: '', amount: '',
       })),
     }]))
-    const loaded = loadOpenRequests()[0]
+    const loaded = loadRequests()[0]
     expect(loaded.dateFormat).toBe('german')
     expect(loaded.receipts.map((receipt) => receipt.date)).toEqual(['29.02.2024', '29.02.2023', 'offen'])
   })

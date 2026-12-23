@@ -1,4 +1,4 @@
-import { formatDate, isDateFormat } from './dateFormat'
+import { formatDate, isDateFormat, isValidDate } from './dateFormat'
 import type { DateFormat } from './dateFormat'
 
 export type Receipt = {
@@ -9,7 +9,7 @@ export type Receipt = {
   amount: string
 }
 
-export type OpenRequest = {
+export type ReimbursementRequest = {
   id: string
   applicantName: string
   email: string
@@ -18,7 +18,9 @@ export type OpenRequest = {
   billingOffice: string
   automaticReceiptNumbering: boolean
   dateFormat: DateFormat
-  status: 'open'
+  status: 'open' | 'submitted'
+  submittedPdf: string | null
+  submittedDate: string | null
   receipts: Receipt[]
 }
 
@@ -42,7 +44,7 @@ function createId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`
 }
 
-export function createOpenRequest(): OpenRequest {
+export function createOpenRequest(): ReimbursementRequest {
   return {
     id: createId('request'),
     applicantName: '',
@@ -53,6 +55,8 @@ export function createOpenRequest(): OpenRequest {
     automaticReceiptNumbering: true,
     dateFormat: 'german',
     status: 'open',
+    submittedPdf: null,
+    submittedDate: null,
     receipts: [],
   }
 }
@@ -72,17 +76,27 @@ function text(value: unknown): string {
   return value
 }
 
-export function parseOpenRequests(value: unknown): OpenRequest[] {
+export function parseRequests(value: unknown): ReimbursementRequest[] {
   if (!Array.isArray(value)) throw new Error('Invalid request data')
   const requestIds = new Set<string>()
-  return value.map((item: unknown): OpenRequest => {
+  return value.map((item: unknown): ReimbursementRequest => {
     const request = record(item, [
       'id', 'applicantName', 'email', 'iban', 'donationWaiver', 'billingOffice',
-      'automaticReceiptNumbering', 'dateFormat', 'status', 'receipts',
+      'automaticReceiptNumbering', 'dateFormat', 'status', 'submittedPdf', 'submittedDate', 'receipts',
     ])
     const id = text(request.id)
     const office = text(request.billingOffice)
-    if (!id || requestIds.has(id) || request.status !== 'open'
+    if (!id || requestIds.has(id) || (request.status !== 'open' && request.status !== 'submitted')
+      || (request.submittedPdf !== undefined && request.submittedPdf !== null
+        && (typeof request.submittedPdf !== 'string'
+          || !request.submittedPdf.startsWith('JVBERi0')
+          || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(request.submittedPdf)))
+      || (request.status === 'open' && request.submittedPdf != null)
+      || (request.submittedDate !== undefined && request.submittedDate !== null
+        && (typeof request.submittedDate !== 'string'
+          || !/^\d{4}-\d{2}-\d{2}$/.test(request.submittedDate)
+          || !isValidDate(request.submittedDate)))
+      || (request.status === 'open' && request.submittedDate != null)
       || (office && !billingOffices.some((candidate) => candidate === office))
       || typeof request.donationWaiver !== 'boolean'
       || (request.automaticReceiptNumbering !== undefined
@@ -102,7 +116,7 @@ export function parseOpenRequests(value: unknown): OpenRequest[] {
       return {
         id: receiptId,
         number: text(receipt.number),
-        date: formatDate(text(receipt.date), dateFormat),
+        date: request.status === 'submitted' ? text(receipt.date) : formatDate(text(receipt.date), dateFormat),
         description: text(receipt.description),
         amount: text(receipt.amount),
       }
@@ -116,7 +130,9 @@ export function parseOpenRequests(value: unknown): OpenRequest[] {
       billingOffice: office,
       automaticReceiptNumbering: request.automaticReceiptNumbering ?? true,
       dateFormat,
-      status: 'open',
+      status: request.status,
+      submittedPdf: typeof request.submittedPdf === 'string' ? request.submittedPdf : null,
+      submittedDate: typeof request.submittedDate === 'string' ? request.submittedDate : null,
       receipts,
     }
   })
@@ -143,23 +159,23 @@ export function hasDuplicateReceiptNumbers(receipts: Receipt[]): boolean {
   return false
 }
 
-export function loadOpenRequests(): OpenRequest[] {
+export function loadRequests(): ReimbursementRequest[] {
   const serialized = getStoredRequestsSnapshot()
   if (serialized === null) {
     return []
   }
-  return parseOpenRequests(JSON.parse(serialized))
+  return parseRequests(JSON.parse(serialized))
 }
 
 export function getStoredRequestsSnapshot(): string | null {
   return localStorage.getItem(STORAGE_KEY)
 }
 
-export function saveOpenRequests(requests: OpenRequest[]): void {
+export function saveRequests(requests: ReimbursementRequest[]): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(requests))
 }
 
-export function addReceipt(request: OpenRequest, receipt: Omit<Receipt, 'id'>): OpenRequest {
+export function addReceipt(request: ReimbursementRequest, receipt: Omit<Receipt, 'id'>): ReimbursementRequest {
   if (request.receipts.length >= 10) {
     throw new Error('Ein Antrag kann höchstens zehn Belege enthalten.')
   }
@@ -170,10 +186,10 @@ export function addReceipt(request: OpenRequest, receipt: Omit<Receipt, 'id'>): 
 }
 
 export function updateReceipt(
-  request: OpenRequest,
+  request: ReimbursementRequest,
   receiptId: string,
   changes: Partial<Omit<Receipt, 'id'>>,
-): OpenRequest {
+): ReimbursementRequest {
   return {
     ...request,
     receipts: request.receipts.map((receipt) =>
@@ -181,7 +197,7 @@ export function updateReceipt(
   }
 }
 
-export function removeReceipt(request: OpenRequest, receiptId: string): OpenRequest {
+export function removeReceipt(request: ReimbursementRequest, receiptId: string): ReimbursementRequest {
   return {
     ...request,
     receipts: request.receipts.filter((receipt) => receipt.id !== receiptId),
@@ -190,31 +206,27 @@ export function removeReceipt(request: OpenRequest, receiptId: string): OpenRequ
 
 export function calculateReceiptTotal(receipts: Receipt[]): number {
   const totalCents = receipts.reduce((total, receipt) => {
-    const trimmed = receipt.amount.trim()
-    const normalized = trimmed.includes(',')
-      ? trimmed.replace(/\./g, '').replace(',', '.')
-      : trimmed
-    const amount = Number(normalized)
-    if (!Number.isFinite(amount)) {
-      return total
-    }
+    const amount = parseReceiptAmount(receipt.amount)
+    if (amount === null) return total
     return total + Math.round(amount * 100)
   }, 0)
   return totalCents / 100
 }
 
-export function formatReceiptAmount(amount: string): string {
+export function parseReceiptAmount(amount: string): number | null {
   const trimmed = amount.trim()
   const normalized = trimmed.includes(',')
     ? trimmed.replace(/\./g, '').replace(',', '.')
     : trimmed
-  if (!normalized) {
-    return '0,00'
-  }
+  if (!normalized) return null
   const parsed = Number(normalized)
-  if (!Number.isFinite(parsed)) {
-    return amount
-  }
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+export function formatReceiptAmount(amount: string): string {
+  if (!amount.trim()) return '0,00'
+  const parsed = parseReceiptAmount(amount)
+  if (parsed === null) return amount
   const [integer, decimal] = parsed.toFixed(2).split('.')
   const groupedInteger = integer.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
   return `${groupedInteger},${decimal}`

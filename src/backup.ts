@@ -7,13 +7,13 @@ import {
   savePreferences,
 } from './preferencesStore'
 import type { Preferences } from './preferencesStore'
-import { getStoredRequestsSnapshot, parseOpenRequests, saveOpenRequests } from './requestStore'
-import type { OpenRequest } from './requestStore'
+import { getStoredRequestsSnapshot, parseRequests, saveRequests } from './requestStore'
+import type { ReimbursementRequest } from './requestStore'
 import { formatDate } from './dateFormat'
 
 export type Backup = {
   preferences: Preferences
-  requests: OpenRequest[]
+  requests: ReimbursementRequest[]
 }
 
 export type BackupStorageSnapshot = {
@@ -30,10 +30,10 @@ export function captureBackupStorage(): BackupStorageSnapshot {
   }
 }
 
-export function assertRequestsMatchStorage(snapshot: BackupStorageSnapshot, requests: OpenRequest[]): void {
+export function assertRequestsMatchStorage(snapshot: BackupStorageSnapshot, requests: ReimbursementRequest[]): void {
   try {
-    const stored = snapshot.requests === null ? [] : parseOpenRequests(JSON.parse(snapshot.requests))
-    if (JSON.stringify(stored) === JSON.stringify(parseOpenRequests(requests))) return
+    const stored = snapshot.requests === null ? [] : parseRequests(JSON.parse(snapshot.requests))
+    if (JSON.stringify(stored) === JSON.stringify(parseRequests(requests))) return
   } catch {
     // The error below also covers invalid storage.
   }
@@ -62,10 +62,10 @@ export function hasUnreadablePreferences(snapshot: BackupStorageSnapshot): boole
   }
 }
 
-export function serializeBackup(preferences: Preferences, requests: OpenRequest[]): string {
+export function serializeBackup(preferences: Preferences, requests: ReimbursementRequest[]): string {
   const serialized = JSON.stringify({
     format: 'gh-myreceipts-backup',
-    version: 4,
+    version: 6,
     preferences,
     requests,
   }, null, 2)
@@ -85,7 +85,7 @@ export function parseBackup(serialized: string): Backup {
   }
   const backup = value as Record<string, unknown>
   if (backup.format !== 'gh-myreceipts-backup'
-    || (backup.version !== 1 && backup.version !== 2 && backup.version !== 3 && backup.version !== 4)) {
+    || (backup.version !== 1 && backup.version !== 2 && backup.version !== 3 && backup.version !== 4 && backup.version !== 5 && backup.version !== 6)) {
     throw new Error('Das Format oder die Version der Sicherungsdatei wird nicht unterstützt.')
   }
   if (Object.keys(backup).some((key) => !['format', 'version', 'preferences', 'requests'].includes(key))) {
@@ -99,7 +99,7 @@ export function parseBackup(serialized: string): Backup {
   if (requiredKeys.some((key) => !Object.hasOwn(backup.preferences!, key))) {
     throw new Error('Die Sicherungsdatei enthält unvollständige Vorgaben.')
   }
-  if ((backup.version === 2 || backup.version === 3 || backup.version === 4) && (
+  if ((backup.version === 2 || backup.version === 3 || backup.version === 4 || backup.version === 5 || backup.version === 6) && (
     !Object.hasOwn(backup.preferences, 'automaticReceiptNumbering')
     || !Array.isArray(backup.requests)
     || backup.requests.some((request: unknown) =>
@@ -108,10 +108,10 @@ export function parseBackup(serialized: string): Backup {
   )) {
     throw new Error('Die Sicherungsdatei enthält unvollständige Einstellungen zur Belegnummerierung.')
   }
-  if ((backup.version === 3 || backup.version === 4) && !Object.hasOwn(backup.preferences, 'appearance')) {
+  if ((backup.version === 3 || backup.version === 4 || backup.version === 5 || backup.version === 6) && !Object.hasOwn(backup.preferences, 'appearance')) {
     throw new Error('Die Sicherungsdatei enthält kein Erscheinungsbild.')
   }
-  if (backup.version === 4 && (
+  if ((backup.version === 4 || backup.version === 5 || backup.version === 6) && (
     !['dateFormat', 'applicantDetailsInitiallyOpen', 'receiptsInitiallyOpen']
       .every((key) => Object.hasOwn(backup.preferences!, key))
     || !Array.isArray(backup.requests)
@@ -120,33 +120,43 @@ export function parseBackup(serialized: string): Backup {
   )) {
     throw new Error('Die Sicherungsdatei enthält unvollständige Datums- oder Bereichseinstellungen.')
   }
+  if ((backup.version === 5 || backup.version === 6) && (!Array.isArray(backup.requests) || backup.requests.some((request: unknown) =>
+    !request || typeof request !== 'object' || !Object.hasOwn(request, 'submittedPdf')
+  ))) {
+    throw new Error('Die Sicherungsdatei enthält unvollständige Angaben zum eingereichten PDF.')
+  }
+  if (backup.version === 6 && (!Array.isArray(backup.requests) || backup.requests.some((request: unknown) =>
+    !request || typeof request !== 'object' || !Object.hasOwn(request, 'submittedDate')
+  ))) {
+    throw new Error('Die Sicherungsdatei enthält unvollständige Angaben zum Einreichungsdatum.')
+  }
   try {
     return {
       preferences: parsePreferences(backup.preferences),
-      requests: parseOpenRequests(backup.requests),
+      requests: parseRequests(backup.requests),
     }
   } catch {
     throw new Error('Die Sicherungsdatei enthält ungültige Anträge oder Vorgaben.')
   }
 }
 
-export function findImportConflict(requests: OpenRequest[], incoming: OpenRequest): OpenRequest | undefined {
-  const conflicts = requests.filter((request) =>
-    request.id === incoming.id
-    || (incoming.billingOffice && request.billingOffice === incoming.billingOffice),
-  )
-  if (conflicts.length > 1) {
-    throw new Error('Ein Antrag der Sicherung steht mit mehreren vorhandenen Anträgen in Konflikt. Bitte die Konflikte vor dem Import auflösen.')
-  }
-  return conflicts[0]
+export function findImportConflicts(requests: ReimbursementRequest[], incoming: ReimbursementRequest): ReimbursementRequest[] {
+  const sameId = requests.find((request) => request.id === incoming.id)
+  if (sameId) return [sameId]
+  return incoming.billingOffice
+    ? requests.filter((request) => request.billingOffice === incoming.billingOffice)
+    : []
 }
 
 export function resolveImportConflict(
-  existing: OpenRequest,
-  incoming: OpenRequest,
+  existing: ReimbursementRequest,
+  incoming: ReimbursementRequest,
   resolution: 'replace' | 'merge',
-): OpenRequest {
+): ReimbursementRequest {
   if (resolution === 'replace') return incoming
+  if (existing.status === 'submitted' || incoming.status === 'submitted') {
+    throw new Error('Eingereichte Anträge können nicht zusammengeführt werden.')
+  }
   const existingReceiptIds = new Set(existing.receipts.map((receipt) => receipt.id))
   return {
     ...existing,
@@ -160,7 +170,7 @@ export function resolveImportConflict(
 }
 
 export function persistImportedBackup(
-  requests: OpenRequest[],
+  requests: ReimbursementRequest[],
   preferences: Preferences,
   snapshot: BackupStorageSnapshot,
   replaceUnreadablePreferences = false,
@@ -178,7 +188,7 @@ export function persistImportedBackup(
       savePreferences(preferences)
       savedPreferences = true
     }
-    saveOpenRequests(requests)
+    saveRequests(requests)
     return savedPreferences
   } catch {
     if (savedPreferences) {
