@@ -1,5 +1,5 @@
 import { billingOffices } from './requestStore'
-import type { OpenRequest } from './requestStore'
+import type { ReimbursementRequest } from './requestStore'
 import { formatDate, isDateFormat } from './dateFormat'
 import type { DateFormat } from './dateFormat'
 
@@ -120,20 +120,11 @@ export function restoreStoredPreferencesSnapshot(serialized: string | null): voi
 }
 
 export function applyPreferencesToOpenRequests(
-  requests: OpenRequest[],
+  requests: ReimbursementRequest[],
   requestIds: string[],
   preferences: Preferences,
-): OpenRequest[] {
+): ReimbursementRequest[] {
   const selectedIds = new Set(requestIds)
-  const selected = requests.filter((request) =>
-    selectedIds.has(request.id) && request.status === 'open',
-  )
-  const officeInUse = requests.some((request) =>
-    !selectedIds.has(request.id) && request.billingOffice === preferences.billingOffice,
-  )
-  const officeRecipient = preferences.billingOffice && !officeInUse
-    ? selected.find((request) => request.billingOffice === preferences.billingOffice) ?? selected[0]
-    : undefined
   return requests.map((request) => {
     if (!selectedIds.has(request.id) || request.status !== 'open') {
       return request
@@ -149,9 +140,7 @@ export function applyPreferencesToOpenRequests(
       receipts: request.receipts.map((receipt) => ({
         ...receipt, date: formatDate(receipt.date, preferences.dateFormat),
       })),
-      billingOffice: preferences.billingOffice
-        ? request.id === officeRecipient?.id ? preferences.billingOffice : ''
-        : request.billingOffice,
+      billingOffice: preferences.billingOffice || request.billingOffice,
     }
   })
 }

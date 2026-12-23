@@ -5,7 +5,7 @@ import {
   assertRequestsMatchStorage,
   BackupRollbackError,
   captureBackupStorage,
-  findImportConflict,
+  findImportConflicts,
   hasUnreadablePreferences,
   parseBackup,
   persistImportedBackup,
@@ -16,32 +16,33 @@ import type { Backup, BackupStorageSnapshot } from './backup'
 import { applyPreferencesToOpenRequests } from './preferencesStore'
 import type { Preferences } from './preferencesStore'
 import { createOpenRequest } from './requestStore'
-import type { OpenRequest } from './requestStore'
+import type { ReimbursementRequest } from './requestStore'
 
 type Props = {
-  requests: OpenRequest[]
+  requests: ReimbursementRequest[]
   preferences: Preferences
   requestsError: boolean
   requestsSaveError: boolean
   preferencesError: boolean
   onBusyChange: (busy: boolean) => void
-  onImported: (requests: OpenRequest[], preferences?: Preferences) => void
+  onImported: (requests: ReimbursementRequest[], preferences?: Preferences) => void
   onPreferencesUncertain: () => void
 }
 
 type ImportPlan = {
   backup: Backup
   snapshot: BackupStorageSnapshot
-  requests: OpenRequest[]
+  requests: ReimbursementRequest[]
   index: number
   added: number
   skipped: number
   replaced: number
   merged: number
-  step: 'corrupt-requests' | 'corrupt-preferences' | 'current' | 'choice'
+  step: 'corrupt-requests' | 'corrupt-preferences' | 'select-conflict' | 'current' | 'choice'
   unreadablePreferences: boolean
   replacePreferences: boolean
-  conflict?: OpenRequest
+  conflict?: ReimbursementRequest
+  conflicts?: ReimbursementRequest[]
 }
 
 export function BackupSection({
@@ -126,9 +127,13 @@ export function BackupSection({
       let added = current.added
       while (index < current.backup.requests.length) {
         const incoming = current.backup.requests[index]
-        const conflict = findImportConflict(staged, incoming)
-        if (conflict) {
-          setPlan({ ...current, requests: staged, index, added, conflict, step: 'current' })
+        const conflicts = findImportConflicts(staged, incoming)
+        if (conflicts.length > 0) {
+          setPlan({
+            ...current, requests: staged, index, added, conflicts,
+            conflict: conflicts.length === 1 ? conflicts[0] : undefined,
+            step: conflicts.length === 1 ? 'current' : 'select-conflict',
+          })
           return
         }
         staged.push(incoming)
@@ -240,6 +245,19 @@ export function BackupSection({
     })
   }
 
+  const addSeparateRequest = () => {
+    if (!plan) return
+    const incoming = plan.backup.requests[plan.index]
+    if (plan.requests.some((request) => request.id === incoming.id)) {
+      setError('Ein Antrag mit derselben ID kann nicht zusätzlich importiert werden.')
+      return
+    }
+    advance({
+      ...plan, requests: [...plan.requests, incoming], index: plan.index + 1,
+      added: plan.added + 1, conflict: undefined, conflicts: undefined, step: 'current',
+    })
+  }
+
   return (
     <section className="backup-section" aria-labelledby="backup-heading">
       <h2 id="backup-heading">Datensicherung</h2>
@@ -277,11 +295,35 @@ export function BackupSection({
           </button>
         </div>
       )}
+      {plan?.step === 'select-conflict' && plan.conflicts && (
+        <div className="backup-conflict">
+          <p>Für die Abrechnungsstelle gibt es mehrere vorhandene Anträge. Wähle einen zum Vergleichen.</p>
+          {plan.conflicts.map((request, index) => (
+            <button type="button" key={request.id}
+              aria-label={`Vorhandenen Antrag ${index + 1} auswählen`}
+              onClick={() => setPlan({ ...plan, conflict: request, step: 'current' })}
+            >
+              {request.billingOffice} · {request.applicantName || 'kein Name'} · {request.receipts.length} Belege · {request.status === 'submitted' ? 'eingereicht' : 'offen'}
+            </button>
+          ))}
+          <button type="button" onClick={addSeparateRequest}>Als weiteren Antrag hinzufügen</button>
+        </div>
+      )}
       {plan?.conflict && (
         <div className="backup-conflict">
           <p>Ein vorhandener Antrag steht mit dem Antrag aus der Sicherung in Konflikt.</p>
+          {plan.conflicts && plan.conflicts.length > 1 && (
+            <button type="button" onClick={() => setPlan({ ...plan, conflict: undefined, step: 'select-conflict' })}>
+              Anderen Antrag auswählen
+            </button>
+          )}
           <p>Vorhanden: {plan.conflict.applicantName || 'kein Name'}, {plan.conflict.billingOffice || 'keine Abrechnungsstelle'}, {plan.conflict.receipts.length} Belege</p>
+          <p>Status vorhanden: {plan.conflict.status === 'submitted' ? 'eingereicht' : 'offen'}</p>
           <p>Sicherung: {plan.backup.requests[plan.index].applicantName || 'kein Name'}, {plan.backup.requests[plan.index].billingOffice || 'keine Abrechnungsstelle'}, {plan.backup.requests[plan.index].receipts.length} Belege</p>
+          <p>Status Sicherung: {plan.backup.requests[plan.index].status === 'submitted' ? 'eingereicht' : 'offen'}</p>
+          {plan.conflict.id !== plan.backup.requests[plan.index].id && (
+            <button type="button" onClick={addSeparateRequest}>Als weiteren Antrag hinzufügen</button>
+          )}
           {[{ label: 'Vorhandene Daten', request: plan.conflict }, {
             label: 'Daten aus der Sicherung', request: plan.backup.requests[plan.index],
           }].map(({ label, request }) => (
@@ -307,8 +349,10 @@ export function BackupSection({
           ) : (
             <>
               <p>Soll der vorhandene Antrag ersetzt werden? Beim Zusammenführen bleiben seine Antragsdaten und gleich identifizierte Belege erhalten.</p>
+              {(plan.conflict.status === 'submitted' || plan.backup.requests[plan.index].status === 'submitted')
+                && <p>Eingereichte Anträge können nicht zusammengeführt werden.</p>}
               <button type="button" onClick={() => resolveConflict('replace')}>Antrag ersetzen</button>
-              <button type="button" onClick={() => resolveConflict('merge')}>Anträge zusammenführen</button>
+              <button type="button" onClick={() => resolveConflict('merge')} disabled={plan.conflict.status === 'submitted' || plan.backup.requests[plan.index].status === 'submitted'}>Anträge zusammenführen</button>
             </>
           )}
         </div>

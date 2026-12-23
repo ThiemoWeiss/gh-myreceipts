@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-12-23
+
+### Added
+- Local submission, PDF retention, print dialog, and withdrawal for correction
+- Selection among multiple billing-office conflicts during backup import
+- Collapsible submitted-request groups by billing office, submission date, or receipt date, with group sorting
+- Inline expandable submitted-request details and per-request confirmed deletion
+- Local submission dates and one-time entry of missing dates for older submissions
+
+### Changed
+- Allow multiple open requests for the same billing office
+- Export backup format version 6 with submitted requests, PDFs, and submission dates; retain older backup imports
+
 ## [0.7.0] - 2026-12-22
 
 ### Added

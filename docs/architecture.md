@@ -26,7 +26,7 @@ The first milestone is narrower: one reimbursement request, one receipt, German 
 - The first full request format permits at most ten receipt entries. Payment approval and subsequent sections are not filled by the app initially.
 - The repository copy of `Gospelhouse-Antrag-Kostenerstattung.pdf` in `public/reference/` is the reference for the PDF's appearance. No exact pixel-level tolerance has yet been agreed. Its upper "Belegnummer" field must not be filled; the form says receipts must be submitted as loose attachments.
 - The form lists the billing offices GH AA, GH DON, GH FLB, GH GD, GH NÖ, GH SHA, GH WÜ, and GH Zentrale; exactly one is selected per request.
-- The selected application stack is React, TypeScript, and Vite, with Vitest and React Testing Library for testing. The PDF library and supported browser versions are not yet selected.
+- The selected application stack is React, TypeScript, and Vite, with Vitest and React Testing Library for testing. The PDF library is pdf-lib; supported browser versions are not yet selected.
 
 ## 3. System context
 
@@ -55,20 +55,22 @@ No backend or electronic delivery service is part of the current proposal.
 
 The user enters one reimbursement request and one receipt in German and generates a PDF. No request persistence or submission state is required.
 
-### Later submission flow
+### Submission flow
 
 1. The user edits an open request with up to ten receipts.
 2. The app checks the required request and receipt fields.
-3. On submission, the request is marked submitted; the configured date and signature behavior is applied, the PDF is generated, and the print dialog opens.
+3. On submission, the request is stored as submitted with the local calendar date; the PDF is generated, stored locally, and displayed for printing. Automatic signature dates and signatures are not yet implemented.
 4. The user starts printing explicitly. The browser cannot reliably confirm that paper was printed or distinguish every dialog outcome.
-5. On PDF-generation failure, the user decides the request status. After the print dialog, status changes are available through a separate action rather than an automatic prompt.
-6. A submitted request can be withdrawn and corrected; on resubmission, the user chooses whether to retain or update the previous applicant-signature date.
+5. On PDF-generation or PDF-storage failure, the user decides the request status. Storage errors and concurrent changes are reported. After the print dialog, status changes are available through a separate action rather than an automatic prompt.
+6. A submitted request can be withdrawn and corrected; withdrawal discards the stored PDF and submission date. A submitted request can also be deleted after confirmation. The signature-date choice on resubmission follows signature-date support.
+
+Submitted requests can be grouped by billing office, submission date, or receipt date. Groups are initially collapsed, their order is selectable, and requests within them are ordered by submission date, newest first. The newly submitted request opens with its PDF preview; otherwise each request and its preview expand and collapse together. A request appears in each of its distinct receipt-date groups. Invalid receipt dates are grouped as unknown. Earlier submissions without a submission date can be assigned one once, after confirmation; it cannot subsequently be edited.
 
 ### Preferences and backup
 
-Settings can provide applicant details and other defaults. When a setting changes, the user chooses which open requests receive the change; submitted requests are not changed. Backup export currently includes settings and open requests; optional signature inclusion is planned.
+Settings can provide applicant details and other defaults. When a setting changes, the user chooses which open requests receive the change; submitted requests are not changed. Backup export includes settings and open and submitted requests, including stored PDFs; optional signature inclusion is planned.
 
-Imports validate a versioned JSON format and stage changes before writing. Existing settings remain unless unreadable settings are explicitly replaced. A request conflicting by ID or billing office can be skipped, replaced, or merged after user confirmation; merging retains existing fields and receipt IDs. Merged requests may temporarily exceed ten receipts, but PDF generation remains blocked until they are reduced. A request conflicting with multiple existing requests aborts the import. Storage snapshots detect intervening changes, and failed saves trigger rollback attempts with explicit failure reporting.
+Imports validate a versioned JSON format and stage changes before writing. Existing settings remain unless unreadable settings are explicitly replaced. A request conflicting by ID or billing office can be skipped or replaced; requests with different IDs can also be added separately. The user selects a match when multiple requests share the billing office; exact ID matches take priority. Two open requests can be merged, retaining existing fields and receipt IDs; submitted requests cannot be merged. Merged requests may temporarily exceed ten receipts, but PDF generation remains blocked until they are reduced. Storage snapshots detect intervening changes, and failed saves trigger rollback attempts with explicit failure reporting.
 
 Automatic receipt numbering is stored with each request and defaults to on when migrating existing data. The preference applies to new requests and to existing requests selected for adoption. Backup format version 2 introduced both settings; version 1 imports migrate them to on.
 
@@ -76,9 +78,13 @@ The app-wide appearance setting supports system, light, and dark modes. System i
 
 Date format is stored per request, with a default for new and individually selected open requests. Valid Gregorian dates are displayed and printed as `dd.mm.YYYY` or `YYYY-mm-dd`; unclear or invalid text is retained and produces a non-blocking warning. Merging receipts converts valid dates to the existing request's format. Independent app-wide section defaults apply at startup and on return from settings, not when switching requests. Backup format version 4 includes these settings; versions 1 through 3 migrate to German dates and expanded sections. Older app versions cannot import version 4 backups.
 
+Backup format version 5 stores request status and the submitted PDF. Earlier backups migrate requests as open. Older app versions cannot import version 5 backups.
+
+Backup format version 6 includes submission dates. Version 5 submissions without a date migrate with an unknown date; older app versions cannot import version 6 backups.
+
 ## 6. Decisions and risks
 
-- **Local browser storage:** persistent use is planned after the first milestone, but browser data can be removed or evicted. A local backup reduces recovery risk but does not guarantee retention.
+- **Local browser storage:** browser data can be removed or evicted. A local backup reduces recovery risk but does not guarantee retention.
 - **Signature:** the app uses a local copy rather than relying on continued access to the original JPG. A missing original does not invalidate the copy. If inclusion is enabled but the copy is missing or unreadable, warn before submission and allow the user to submit without it.
 - **Print completion:** actual physical printing cannot be reliably verified by the PWA. The user controls printing and can change status separately.
 - **External file synchronization:** a local export can still be synchronized by the device or a configured service; warn rather than claim this is technically preventable.
@@ -86,9 +92,9 @@ Date format is stored per request, with a default for new and individually selec
 - **Apple compatibility:** iPhone and iPad support remains unverified until practical device tests are available.
 - **Digital processing:** legal and financial requirements for future electronic submission require separate investigation before that feature is designed.
 - **PDF acceptance:** the first milestone requires field-exact placement on the supplied form, not only readable generated content.
-- **PDF delivery:** the first milestone downloads the PDF directly and does not open a print dialog; printing remains a later user action.
+- **PDF delivery:** preview remains available for open requests; submission stores the generated PDF and attempts to open the print dialog.
 - **PDF library:** pdf-lib is selected. The npm package is MIT-licensed, has a smaller unpacked package footprint than jsPDF, and directly loads the existing template for field-exact browser-based overlay. jsPDF would require additional template integration.
-- **Backup import:** existing settings take precedence. The user resolves request conflicts by skipping, replacing, or merging; existing fields and matching receipt IDs take precedence during a merge.
+- **Backup import:** existing settings take precedence. The user resolves request conflicts explicitly; merging is restricted to open requests and preserves existing fields and matching receipt IDs.
 - **Duplicate receipts:** duplicate receipt numbers produce a warning but do not block submission.
 - **Deleted receipts:** deleting a receipt leaves numbering gaps; renumbering is explicit and manual.
 - **Receipt numbering:** new automatic numbers follow the highest existing positive integer in the request. Non-integer numbers are ignored. Duplicate detection trims outer whitespace and otherwise compares exact text; confirmed renumbering replaces all numbers in receipt order.
