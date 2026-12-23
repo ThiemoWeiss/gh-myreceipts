@@ -9,6 +9,30 @@ export type Receipt = {
   amount: string
 }
 
+export type Signature = {
+  jpeg: string
+  offsetX: number
+  offsetY: number
+  scale: number
+}
+
+export function parseSignature(value: unknown): Signature | null {
+  if (value === undefined || value === null) return null
+  const signature = record(value, ['jpeg', 'offsetX', 'offsetY', 'scale'])
+  if (typeof signature.jpeg !== 'string'
+    || typeof signature.offsetX !== 'number' || !Number.isFinite(signature.offsetX)
+    || typeof signature.offsetY !== 'number' || !Number.isFinite(signature.offsetY)
+    || typeof signature.scale !== 'number' || !Number.isFinite(signature.scale) || signature.scale <= 0) {
+    throw new Error('Invalid signature data')
+  }
+  return {
+    jpeg: signature.jpeg,
+    offsetX: signature.offsetX,
+    offsetY: signature.offsetY,
+    scale: signature.scale,
+  }
+}
+
 export type ReimbursementRequest = {
   id: string
   applicantName: string
@@ -17,6 +41,11 @@ export type ReimbursementRequest = {
   donationWaiver: boolean
   billingOffice: string
   automaticReceiptNumbering: boolean
+  automaticSignatureDate: boolean
+  includeSignature: boolean
+  signature: Signature | null
+  signatureDate: string | null
+  signatureIncluded: boolean | null
   dateFormat: DateFormat
   status: 'open' | 'submitted'
   submittedPdf: string | null
@@ -53,6 +82,11 @@ export function createOpenRequest(): ReimbursementRequest {
     donationWaiver: false,
     billingOffice: '',
     automaticReceiptNumbering: true,
+    automaticSignatureDate: true,
+    includeSignature: false,
+    signature: null,
+    signatureDate: null,
+    signatureIncluded: null,
     dateFormat: 'german',
     status: 'open',
     submittedPdf: null,
@@ -82,7 +116,8 @@ export function parseRequests(value: unknown): ReimbursementRequest[] {
   return value.map((item: unknown): ReimbursementRequest => {
     const request = record(item, [
       'id', 'applicantName', 'email', 'iban', 'donationWaiver', 'billingOffice',
-      'automaticReceiptNumbering', 'dateFormat', 'status', 'submittedPdf', 'submittedDate', 'receipts',
+      'automaticReceiptNumbering', 'automaticSignatureDate', 'includeSignature', 'signature', 'signatureDate', 'signatureIncluded',
+      'dateFormat', 'status', 'submittedPdf', 'submittedDate', 'receipts',
     ])
     const id = text(request.id)
     const office = text(request.billingOffice)
@@ -101,6 +136,13 @@ export function parseRequests(value: unknown): ReimbursementRequest[] {
       || typeof request.donationWaiver !== 'boolean'
       || (request.automaticReceiptNumbering !== undefined
         && typeof request.automaticReceiptNumbering !== 'boolean')
+      || (request.automaticSignatureDate !== undefined && typeof request.automaticSignatureDate !== 'boolean')
+      || (request.includeSignature !== undefined && typeof request.includeSignature !== 'boolean')
+      || (request.signatureDate != null
+        && (typeof request.signatureDate !== 'string'
+          || !/^\d{4}-\d{2}-\d{2}$/.test(request.signatureDate) || !isValidDate(request.signatureDate)))
+      || (request.signatureIncluded != null && typeof request.signatureIncluded !== 'boolean')
+      || (request.status === 'open' && request.signatureIncluded != null)
       || (request.dateFormat !== undefined && !isDateFormat(request.dateFormat))
       || !Array.isArray(request.receipts)) {
       throw new Error('Invalid request data')
@@ -129,6 +171,11 @@ export function parseRequests(value: unknown): ReimbursementRequest[] {
       donationWaiver: request.donationWaiver,
       billingOffice: office,
       automaticReceiptNumbering: request.automaticReceiptNumbering ?? true,
+      automaticSignatureDate: request.automaticSignatureDate ?? request.status === 'open',
+      includeSignature: request.includeSignature ?? false,
+      signature: parseSignature(request.signature),
+      signatureDate: typeof request.signatureDate === 'string' ? request.signatureDate : null,
+      signatureIncluded: typeof request.signatureIncluded === 'boolean' ? request.signatureIncluded : null,
       dateFormat,
       status: request.status,
       submittedPdf: typeof request.submittedPdf === 'string' ? request.submittedPdf : null,

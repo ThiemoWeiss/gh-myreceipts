@@ -7,11 +7,45 @@ beforeEach(() => localStorage.clear())
 afterEach(() => vi.restoreAllMocks())
 
 describe('local backup', () => {
+  test('includes local signatures only when explicitly selected', () => {
+    const signature = { jpeg: '/9j/2Q==', offsetX: 2, offsetY: -1, scale: 100 }
+    const preferences = { ...createDefaultPreferences(), signature }
+    const request = { ...createOpenRequest(), signature, includeSignature: true }
+
+    const without = parseBackup(serializeBackup(preferences, [request], false))
+    expect(without.preferences.signature).toBeNull()
+    expect(without.requests[0].signature).toBeNull()
+    expect(without.requests[0].includeSignature).toBe(true)
+
+    const withSignature = parseBackup(serializeBackup(preferences, [request], true))
+    expect(withSignature.preferences.signature).toEqual(signature)
+    expect(withSignature.requests[0].signature).toEqual(signature)
+  })
+
+  test('migrates version 6 without inventing applicant dates on old submissions', () => {
+    const backup = JSON.parse(serializeBackup(createDefaultPreferences(), [
+      createOpenRequest(), { ...createOpenRequest(), status: 'submitted' },
+    ]))
+    backup.version = 6
+    for (const key of ['automaticSignatureDate', 'includeSignature', 'signature']) {
+      delete backup.preferences[key]
+      for (const request of backup.requests) delete request[key]
+    }
+    for (const request of backup.requests) delete request.signatureDate
+    const imported = parseBackup(JSON.stringify(backup))
+    expect(imported.requests[0]).toMatchObject({
+      automaticSignatureDate: true, includeSignature: false, signatureDate: null,
+    })
+    expect(imported.requests[1]).toMatchObject({
+      automaticSignatureDate: false, includeSignature: false, signatureDate: null,
+    })
+  })
+
   test('preserves appearance in version 3 and migrates older backups to system appearance', () => {
     const request = createOpenRequest()
     const preferences = { ...createDefaultPreferences(), appearance: 'dark' as const }
     const serialized = serializeBackup(preferences, [request])
-    expect(JSON.parse(serialized).version).toBe(6)
+    expect(JSON.parse(serialized).version).toBe(7)
     expect(parseBackup(serialized).preferences.appearance).toBe('dark')
     const legacy = JSON.parse(serialized)
     legacy.version = 2
@@ -37,7 +71,7 @@ describe('local backup', () => {
     const disabled = { ...createDefaultPreferences(), automaticReceiptNumbering: false }
     const disabledRequest = { ...request, automaticReceiptNumbering: false }
     const serialized = serializeBackup(disabled, [disabledRequest])
-    expect(JSON.parse(serialized).version).toBe(6)
+    expect(JSON.parse(serialized).version).toBe(7)
     expect(parseBackup(serialized)).toEqual({ preferences: disabled, requests: [disabledRequest] })
     const incomplete = JSON.parse(serialized)
     delete incomplete.requests[0].automaticReceiptNumbering
@@ -57,7 +91,7 @@ describe('local backup', () => {
     const serialized = serializeBackup(preferences, [request])
     expect(JSON.parse(serialized)).toEqual({
       format: 'gh-myreceipts-backup',
-      version: 6,
+      version: 7,
       preferences,
       requests: [request],
     })
@@ -68,7 +102,7 @@ describe('local backup', () => {
 
   test('rejects invalid files and unknown backup versions', () => {
     expect(() => parseBackup('{invalid')).toThrow()
-    expect(() => parseBackup('{"format":"gh-myreceipts-backup","version":7}')).toThrow()
+    expect(() => parseBackup('{"format":"gh-myreceipts-backup","version":8}')).toThrow()
     expect(() => parseBackup('{"format":"gh-myreceipts-backup","version":1,"preferences":{},"requests":[]}')).toThrow()
   })
 
@@ -155,7 +189,7 @@ describe('local backup', () => {
   test('backs up submission dates and migrates version 5 without them', () => {
     const request = { ...createOpenRequest(), status: 'submitted' as const, submittedDate: '2026-12-22' }
     const backup = JSON.parse(serializeBackup(createDefaultPreferences(), [request]))
-    expect(backup.version).toBe(6)
+    expect(backup.version).toBe(7)
     expect(parseBackup(JSON.stringify(backup)).requests[0].submittedDate).toBe('2026-12-22')
     delete backup.requests[0].submittedDate
     expect(() => parseBackup(JSON.stringify(backup))).toThrow()

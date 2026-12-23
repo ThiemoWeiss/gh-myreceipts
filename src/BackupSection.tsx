@@ -60,6 +60,7 @@ export function BackupSection({
   const [plan, setPlan] = useState<ImportPlan | null>(null)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [includeSignature, setIncludeSignature] = useState(false)
   const readerRef = useRef<FileReader | null>(null)
   const generation = useRef(0)
   const busyRef = useRef(false)
@@ -101,7 +102,7 @@ export function BackupSection({
       const snapshot = captureBackupStorage()
       if (!requestsSaveError) assertRequestsMatchStorage(snapshot, requests)
       assertPreferencesMatchStorage(snapshot, preferences)
-      const contents = serializeBackup(preferences, requests)
+      const contents = serializeBackup(preferences, requests, includeSignature)
       url = URL.createObjectURL(new Blob([contents], { type: 'application/json' }))
       const link = document.createElement('a')
       link.href = url
@@ -278,7 +279,13 @@ export function BackupSection({
       <h2 id="backup-heading">Datensicherung</h2>
       <p>Browserdaten können verloren gehen, zum Beispiel wenn sie gelöscht werden. Sichere sie regelmäßig.</p>
       <p>Die Sicherung enthält persönliche Daten und IBANs unverschlüsselt. Speicherorte mit Cloud-Synchronisierung können die Datei außerhalb dieses Geräts speichern.</p>
+      <p>Gespeicherte eingereichte PDFs können unabhängig von dieser Auswahl eine Unterschrift enthalten.</p>
       <p>Ändere während des Imports keine Daten in anderen Tabs.</p>
+      <label>
+        <input type="checkbox" checked={includeSignature} disabled={busy}
+          onChange={(event) => setIncludeSignature(event.target.checked)} />
+        Unterschriftsgrafiken in Sicherung aufnehmen
+      </label>
       <button type="button" onClick={exportBackup} disabled={busy || requestsError || preferencesError}>
         Sicherung exportieren
       </button>

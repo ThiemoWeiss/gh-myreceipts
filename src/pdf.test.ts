@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { describe, expect, test } from 'vitest'
+import { PDFPage } from 'pdf-lib'
+import { describe, expect, test, vi } from 'vitest'
 import {
   billingOfficePositions,
   createReimbursementPdf,
@@ -12,6 +13,40 @@ import {
 } from './pdf'
 
 describe('createReimbursementPdf', () => {
+  test('draws the applicant date and scaled JPG at the configured offset', async () => {
+    const referencePdf = new Uint8Array(await readFile(
+      join(process.cwd(), 'public/reference/Gospelhouse-Antrag-Kostenerstattung.pdf'),
+    ))
+    const image = vi.spyOn(PDFPage.prototype, 'drawImage')
+    const text = vi.spyOn(PDFPage.prototype, 'drawText')
+    try {
+      await createReimbursementPdf(referencePdf, {
+        applicantName: 'Test',
+        email: '',
+        iban: '',
+        donationWaiver: true,
+        billingOffice: 'GH AA',
+        receipts: [],
+        signatureDate: '23.12.2026',
+        signature: {
+          jpeg: '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==',
+          offsetX: 10,
+          offsetY: 0,
+          scale: 50,
+        },
+      })
+      expect(text).toHaveBeenCalledWith('23.12.2026', expect.any(Object))
+      expect(image).toHaveBeenCalledTimes(1)
+      const placement = image.mock.calls[0][1]!
+      expect(placement.x).toBeCloseTo(180 + 10 * 72 / 25.4)
+      expect(placement.y).toBe(234)
+      expect(placement.width).toBe(10)
+      expect(placement.height).toBe(10)
+    } finally {
+      image.mockRestore()
+      text.mockRestore()
+    }
+  })
   test('places the donation waiver cross in the gray checkbox', () => {
     expect(donationWaiverPosition).toEqual({ x: 283, y: 701 })
   })

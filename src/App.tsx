@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent, SyntheticEvent } from 'react'
-import { createReimbursementPdf } from './pdf'
+import { createReimbursementPdf, validateSignature } from './pdf'
 import { BackupSection } from './BackupSection'
+import { SignatureSettings } from './SignatureSettings'
 import { SubmittedRequestList } from './SubmittedRequestList'
 import { currentDateExample, formatDate, formatDateInput, isDateFormat, isValidDate } from './dateFormat'
 import type { DateFormat } from './dateFormat'
@@ -424,7 +425,7 @@ export default function App() {
     return true
   }
 
-  const generatePdf = async (request: ReimbursementRequest): Promise<Uint8Array> => {
+  const generatePdf = async (request: ReimbursementRequest, withoutSignature = false): Promise<Uint8Array> => {
     const response = await fetch(`${import.meta.env.BASE_URL}reference/Gospelhouse-Antrag-Kostenerstattung.pdf`)
     if (!response.ok) {
       throw new Error(`Vorlage konnte nicht geladen werden (${response.status}).`)
@@ -435,6 +436,10 @@ export default function App() {
       iban: request.iban,
       donationWaiver: request.donationWaiver,
       billingOffice: request.billingOffice,
+      signatureDate: request.automaticSignatureDate
+        ? formatDate(request.signatureDate ?? currentDateExample('iso'), request.dateFormat)
+        : '',
+      signature: request.includeSignature && !withoutSignature ? request.signature : null,
       receipts: request.receipts.map((receipt) => ({
         number: receipt.number,
         date: formatDate(receipt.date, request.dateFormat),
@@ -462,6 +467,9 @@ export default function App() {
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (activeRequest.status !== 'open' || submissionBusy || !validateRequest()) return
+    if (activeRequest.includeSignature && !activeRequest.signature) {
+      setError('Die Unterschrift fehlt. Die Vorschau wird ohne Unterschrift erzeugt.')
+    }
     const revision = previewRevisions.current[activeRequest.id] ?? 0
     try {
       const pdf = await generatePdf(activeRequest)
@@ -476,12 +484,41 @@ export default function App() {
     if (submissionBusy || (activeRequest.status === 'submitted' && activeRequest.submittedPdf)
       || (activeRequest.status === 'open' && !validateRequest())) return
     setError('')
+    let withoutSignature = false
+    if (activeRequest.includeSignature) {
+      if (!activeRequest.signature) {
+        if (!window.confirm('Die Unterschrift fehlt. Möchtest du ohne Unterschrift einreichen?')) return
+        withoutSignature = true
+      } else {
+        setSubmissionBusy(true)
+        try {
+          await validateSignature(activeRequest.signature)
+        } catch {
+          if (!window.confirm('Die Unterschrift kann nicht gelesen werden. Möchtest du ohne Unterschrift einreichen?')) {
+            setSubmissionBusy(false)
+            return
+          }
+          withoutSignature = true
+        }
+      }
+    }
+    let signatureDate = activeRequest.signatureDate
+    if (activeRequest.status === 'open' && activeRequest.automaticSignatureDate) {
+      if (!signatureDate || window.confirm(
+        `Das bisherige Unterschriftsdatum ${formatDate(signatureDate, activeRequest.dateFormat)} aktualisieren?`,
+      )) signatureDate = currentDateExample('iso')
+    }
     const request = {
       ...activeRequest, status: 'submitted' as const, submittedPdf: null,
       submittedDate: activeRequest.status === 'open' ? currentDateExample('iso') : activeRequest.submittedDate,
+      signatureDate,
+      signatureIncluded: null,
     }
     const submitted = requests.map((item) => item.id === request.id ? request : item)
-    if (!persistRequests(submitted)) return
+    if (!persistRequests(submitted)) {
+      setSubmissionBusy(false)
+      return
+    }
     invalidatePreview(request.id)
     setRequests(submitted)
     setRequestTab('submitted')
@@ -493,9 +530,11 @@ export default function App() {
     let pdf: Uint8Array
     let saveFailed = false
     try {
-      pdf = await generatePdf(request)
+      pdf = await generatePdf(request, withoutSignature)
       const submittedPdf = btoa(Array.from(pdf, (byte) => String.fromCharCode(byte)).join(''))
-      const saved = submitted.map((item) => item.id === request.id ? { ...item, submittedPdf } : item)
+      const saved = submitted.map((item) => item.id === request.id
+        ? { ...item, submittedPdf, signatureIncluded: Boolean(request.includeSignature && request.signature && !withoutSignature) }
+        : item)
       if (!persistRequests(saved)) {
         saveFailed = true
         throw new Error('Das erzeugte PDF konnte nicht lokal gespeichert werden.')
@@ -506,7 +545,10 @@ export default function App() {
       const keepSubmitted = window.confirm(`${message}\n\nSoll der Antrag ohne PDF als eingereicht markiert bleiben?`)
       if (!keepSubmitted) {
         const reopened = submitted.map((item) => item.id === request.id
-          ? { ...item, status: 'open' as const, submittedPdf: null, submittedDate: null } : item)
+          ? {
+              ...item, status: 'open' as const, submittedPdf: null, submittedDate: null,
+              signatureDate: activeRequest.signatureDate,
+            } : item)
         if (persistRequests(reopened)) {
           setRequests(reopened)
           setRequestTab('open')
@@ -530,7 +572,7 @@ export default function App() {
   const withdrawRequest = () => {
     if (!window.confirm('Antrag zurückziehen? Das gespeicherte eingereichte PDF wird verworfen.')) return
     const updated = requests.map((request) => request.id === activeRequest.id
-      ? { ...request, status: 'open' as const, submittedPdf: null, submittedDate: null } : request)
+      ? { ...request, status: 'open' as const, submittedPdf: null, submittedDate: null, signatureIncluded: null } : request)
     if (!persistRequests(updated)) return
     invalidatePreview(activeRequest.id)
     setRequests(updated)
@@ -612,6 +654,11 @@ export default function App() {
       <>
       <form onSubmit={submit} noValidate>
         <p>Status: {activeRequest.status === 'open' ? 'Offen' : 'Eingereicht'}</p>
+        <p>Unterschriftsdatum: {activeRequest.automaticSignatureDate ? 'automatisch' : 'aus'}
+          {' · '}Unterschrift (Einstellung): {activeRequest.includeSignature ? 'ein' : 'aus'}</p>
+        {activeRequest.status === 'submitted' && activeRequest.signatureIncluded !== null && (
+          <p>Eingereichtes PDF: {activeRequest.signatureIncluded ? 'mit' : 'ohne'} Unterschrift</p>
+        )}
         {activeRequest.status === 'submitted' && (activeRequest.submittedDate ? (
           <p>Einreichungsdatum: {formatDate(activeRequest.submittedDate, activeRequest.dateFormat)}</p>
         ) : (
@@ -982,6 +1029,20 @@ export default function App() {
               onChange={(event) => updatePreferences({ automaticReceiptNumbering: event.target.checked })}
             />
           </label>
+          <label className="donation-waiver-option">
+            <span>Datum beim Einreichen automatisch einfügen</span>
+            <input type="checkbox" checked={preferences.automaticSignatureDate}
+              onChange={(event) => updatePreferences({ automaticSignatureDate: event.target.checked })} />
+          </label>
+          <label className="donation-waiver-option">
+            <span>Unterschrift einfügen</span>
+            <input type="checkbox" checked={preferences.includeSignature}
+              onChange={(event) => updatePreferences({ includeSignature: event.target.checked })} />
+          </label>
+          <SignatureSettings signature={preferences.signature}
+            disabled={Boolean(preferencesError) || backupActive || Boolean(requestsError)}
+            dateExample={preferences.automaticSignatureDate ? currentDateExample(preferences.dateFormat) : ''}
+            onChange={(signature) => updatePreferences({ signature })} />
           <p>Die Einstellung gilt für neue Anträge. Bestehende Anträge können sie unten übernehmen.</p>
           <label>
             Vorgabe Abrechnungsstelle

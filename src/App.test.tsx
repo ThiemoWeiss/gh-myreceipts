@@ -1,13 +1,15 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App'
-import { createDefaultPreferences, savePreferences } from './preferencesStore'
-import { createReimbursementPdf } from './pdf'
+import { SignatureSettings } from './SignatureSettings'
+import { createDefaultPreferences, loadPreferences, savePreferences } from './preferencesStore'
+import { createReimbursementPdf, validateSignature } from './pdf'
 import { billingOffices, createOpenRequest, loadRequests, saveRequests } from './requestStore'
 import { serializeBackup } from './backup'
 import { currentDateExample } from './dateFormat'
 
 vi.mock('./pdf', () => ({
+  validateSignature: vi.fn().mockResolvedValue(undefined),
   createReimbursementPdf: vi.fn().mockResolvedValue(
     new Uint8Array([37, 80, 68, 70, 45, 49]),
   ),
@@ -34,6 +36,140 @@ afterEach(() => {
   delete document.documentElement.dataset.appearance
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+})
+
+test('previews and stores the optional applicant signature date on submission', async () => {
+  const request = {
+    ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Test', donationWaiver: true,
+    receipts: [{ id: 'one', number: '1', date: '21.12.2026', description: 'Test', amount: '1,00' }],
+  }
+  saveRequests([request])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+  await waitFor(() => expect(createReimbursementPdf).toHaveBeenCalled())
+  expect(vi.mocked(createReimbursementPdf).mock.calls[0][1]).toMatchObject({
+    signatureDate: currentDateExample('german'),
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Einreichen' }))
+  await waitFor(() => expect(loadRequests()[0].status).toBe('submitted'))
+  expect(loadRequests()[0]).toMatchObject({ signatureDate: currentDateExample('iso') })
+})
+
+test('allows enabling signature and choosing whether to include it in a backup', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
+  expect((screen.getByRole('checkbox', { name: 'Datum beim Einreichen automatisch einfügen' }) as HTMLInputElement).checked).toBe(true)
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Unterschrift einfügen' }))
+  expect((screen.getByRole('checkbox', { name: 'Unterschrift einfügen' }) as HTMLInputElement).checked).toBe(true)
+  expect(screen.getByLabelText('JPG-Unterschrift auswählen')).toBeTruthy()
+  expect((screen.getByRole('checkbox', { name: 'Unterschriftsgrafiken in Sicherung aufnehmen' }) as HTMLInputElement).checked).toBe(false)
+})
+
+test('allows negative signature offsets and prevents native image dragging', () => {
+  savePreferences({
+    ...createDefaultPreferences(),
+    signature: { jpeg: '/9j/2Q==', offsetX: 0, offsetY: 0, scale: 100 },
+  })
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
+  const offset = screen.getByLabelText('Horizontaler Versatz (mm)')
+  fireEvent.change(offset, { target: { value: '-4' } })
+  fireEvent.blur(offset)
+  expect(loadPreferences().signature?.offsetX).toBe(-4)
+  const svg = screen.getByLabelText('Vorschau der Unterschriftsposition')
+  Object.defineProperty(svg, 'setPointerCapture', { value: vi.fn() })
+  const image = svg.querySelector('image')!
+  expect(fireEvent.pointerDown(image, { cancelable: true })).toBe(false)
+})
+
+test('does not start dragging a signature while settings are disabled', () => {
+  const onChange = vi.fn()
+  render(<SignatureSettings
+    signature={{ jpeg: '/9j/2Q==', offsetX: 0, offsetY: 0, scale: 100 }}
+    dateExample="" disabled onChange={onChange} />)
+  const svg = screen.getByLabelText('Vorschau der Unterschriftsposition')
+  const capture = vi.fn()
+  Object.defineProperty(svg, 'setPointerCapture', { value: capture })
+  fireEvent.pointerDown(svg.querySelector('image')!)
+  expect(capture).not.toHaveBeenCalled()
+  expect(onChange).not.toHaveBeenCalled()
+})
+
+test('warns before submitting without a missing signature and allows cancellation', async () => {
+  const request = {
+    ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Test', donationWaiver: true,
+    includeSignature: true,
+    receipts: [{ id: 'one', number: '1', date: '21.12.2026', description: 'Test', amount: '1,00' }],
+  }
+  saveRequests([request])
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Einreichen' }))
+  expect(loadRequests()[0].status).toBe('open')
+  expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/Unterschrift.*ohne Unterschrift/s))
+  fireEvent.click(screen.getByRole('button', { name: 'Einreichen' }))
+  await waitFor(() => expect(loadRequests()[0].submittedPdf).not.toBeNull())
+  expect(loadRequests()[0]).toMatchObject({ signatureIncluded: false })
+  expect(screen.getByText('Eingereichtes PDF: ohne Unterschrift')).toBeTruthy()
+})
+
+test('allows submission without an unreadable signature after warning', async () => {
+  const request = {
+    ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Test', donationWaiver: true,
+    includeSignature: true, signature: { jpeg: 'broken', offsetX: 0, offsetY: 0, scale: 100 },
+    receipts: [{ id: 'one', number: '1', date: '21.12.2026', description: 'Test', amount: '1,00' }],
+  }
+  saveRequests([request])
+  vi.mocked(validateSignature).mockRejectedValueOnce(new Error('Invalid JPG'))
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Einreichen' }))
+  await waitFor(() => expect(loadRequests()[0].status).toBe('submitted'))
+  expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/Unterschrift.*ohne Unterschrift/s))
+  await waitFor(() => expect(createReimbursementPdf).toHaveBeenCalled())
+  expect(vi.mocked(createReimbursementPdf).mock.calls[0][1].signature).toBeNull()
+})
+
+test('records when a selected signature is included in the submitted PDF', async () => {
+  const signature = { jpeg: '/9j/2Q==', offsetX: 2, offsetY: -1, scale: 80 }
+  saveRequests([{
+    ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Test', donationWaiver: true,
+    includeSignature: true, signature,
+    receipts: [{ id: 'one', number: '1', date: '21.12.2026', description: 'Test', amount: '1,00' }],
+  }])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Einreichen' }))
+  await waitFor(() => expect(loadRequests()[0].submittedPdf).not.toBeNull())
+  expect(loadRequests()[0].signatureIncluded).toBe(true)
+  expect(vi.mocked(createReimbursementPdf).mock.calls[0][1].signature).toEqual(signature)
+  expect(screen.getByText('Eingereichtes PDF: mit Unterschrift')).toBeTruthy()
+})
+
+test.each([false, true])('asks whether to update an earlier applicant date: %s', async (update) => {
+  const request = {
+    ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Test', donationWaiver: true,
+    signatureDate: '2025-01-02',
+    receipts: [{ id: 'one', number: '1', date: '21.12.2026', description: 'Test', amount: '1,00' }],
+  }
+  saveRequests([request])
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(update)
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Einreichen' }))
+  await waitFor(() => expect(loadRequests()[0].status).toBe('submitted'))
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Unterschriftsdatum'))
+  expect(loadRequests()[0].signatureDate).toBe(update ? currentDateExample('iso') : '2025-01-02')
+})
+
+test('omits the applicant date when the request setting is disabled', async () => {
+  saveRequests([{
+    ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Test', donationWaiver: true,
+    automaticSignatureDate: false,
+    receipts: [{ id: 'one', number: '1', date: '21.12.2026', description: 'Test', amount: '1,00' }],
+  }])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+  await waitFor(() => expect(createReimbursementPdf).toHaveBeenCalled())
+  expect(vi.mocked(createReimbursementPdf).mock.calls[0][1].signatureDate).toBe('')
 })
 
 test('opens Einstellungen with an accessible icon-only button and preserves old links', () => {

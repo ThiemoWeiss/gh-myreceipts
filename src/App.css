@@ -442,3 +442,16 @@ label.donation-waiver-option input {
   min-height: 40rem;
   border: 1px solid var(--border);
 }
+
+.signature-placement {
+  display: block;
+  width: 100%;
+  max-width: 700px;
+  aspect-ratio: 500 / 65;
+  border: 1px solid currentColor;
+  touch-action: none;
+}
+
+.signature-placement image {
+  cursor: move;
+}

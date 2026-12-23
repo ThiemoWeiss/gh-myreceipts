@@ -77,7 +77,7 @@ Status preferences: applicant defaults and selected-open-request adoption are im
 
 ### 4. Submission and correction
 
-Status: submission, locally retained PDFs, withdrawal, and deletion are implemented and manually verified, including a physical print check. The user reports satisfactory Firefox testing on a Samsung Galaxy S23 for version 0.8.0; remaining device and browser coverage remains open. Signature and signature-date behavior follow later.
+Status: submission, locally retained PDFs, withdrawal, and deletion were manually verified, including a physical print check. Date and signature support are under development and require a new manual print check. The user reports satisfactory Firefox testing on a Samsung Galaxy S23; remaining device and browser coverage remains open.
 
 - Validate name, billing office, and at least one receipt. Require IBAN for reimbursement.
 - Add the donation-waiver option, which does not require IBAN.
@@ -90,14 +90,14 @@ Status: submission, locally retained PDFs, withdrawal, and deletion are implemen
 
 ### 5. Backup and platform verification
 
-Status: local JSON export and import for requests, submitted PDFs, and preferences are implemented for automated verification; verification of the updated flow remains pending. Signature backup follows signature support.
+Status: local JSON export and import for requests, submitted PDFs, and preferences are implemented for automated verification; verification of the updated flow remains pending. Optional signature backup is under development.
 
 - Provide local export and import for settings and requests. At export, let the user choose whether to include the locally stored signature once signature support exists, and warn about the risks.
 - Ask whether each conflicting imported request is current; let the user skip it, replace the existing request, or merge receipts. Keep existing request fields and matching receipt IDs when merging. Do not write staged imports until all conflicts are resolved.
 - Preserve existing duplicate open offices, but do not add more through backup import. Submitted requests do not occupy an open-request office.
 - With explicit confirmation, allow unreadable stored requests or preferences to be replaced from a backup. Check for storage changes during import and report save or rollback failures.
 - Verify the supported Android experience using available devices and browsers.
-- Test iPhone and iPad when devices become available; until then, document those platforms as untested.
+- The user reports a short iPhone SE test on iOS 27.2.1 without relevant deviations. Complete iPhone and iPad device verification remains open.
 - Assess offline behavior and add support where feasible without presenting it as a version 1 requirement.
 
 The milestones are a proposed ordering, not a commitment to implement each as one pull request. Keep feature branches and PRs small enough for meaningful review.
