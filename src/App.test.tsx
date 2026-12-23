@@ -282,10 +282,12 @@ test('allows an unknown submission date to be entered once, with confirmation', 
   fireEvent.click(screen.getByText('GH AA (1)'))
   fireEvent.click(screen.getByRole('button', { name: 'Test' }))
   const date = screen.getByLabelText('Einreichungsdatum nachtragen')
+  expect((date as HTMLInputElement).value).toBe('')
   fireEvent.change(date, { target: { value: '31.02.2026' } })
   fireEvent.click(screen.getByRole('button', { name: 'Einreichungsdatum speichern' }))
   expect(screen.getByRole('alert').textContent).toContain('gültiges Datum')
-  fireEvent.change(date, { target: { value: '22.12.2026' } })
+  fireEvent.change(date, { target: { value: '22122026' } })
+  expect((date as HTMLInputElement).value).toBe('22.12.2026')
   fireEvent.click(screen.getByRole('button', { name: 'Einreichungsdatum speichern' }))
   expect(loadRequests()[0].submittedDate).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Einreichungsdatum speichern' }))
@@ -1008,6 +1010,86 @@ test('shows the reimbursement form', () => {
   expect(screen.getByRole('checkbox', { name: 'Spende - Verzicht auf Erstattung' })).toBeTruthy()
 })
 
+test('adds a receipt from the collapsed heading and opens it', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: /Belege.*Gesamtbetrag/ }))
+  const add = screen.getByRole('button', { name: 'Beleg hinzufügen' })
+  expect(add.textContent).toBe('+')
+  expect(add.closest('section')).toBe(screen.getByRole('button', { name: /Belege.*Gesamtbetrag/ }).closest('section'))
+  fireEvent.click(add)
+  expect(screen.getByRole('button', { name: /Belege.*Gesamtbetrag/ }).getAttribute('aria-expanded')).toBe('true')
+  expect(screen.getByLabelText('Beschreibung')).toBeTruthy()
+  expect((screen.getByLabelText('Datum') as HTMLInputElement).value).toBe(currentDateExample('german'))
+  expect(screen.queryByText(/Automatische Belegnummerierung für diesen Antrag/)).toBeNull()
+})
+
+test('initializes only new receipts with today in the request date format', () => {
+  const request = {
+    ...createOpenRequest(), dateFormat: 'iso' as const,
+    receipts: [{ id: 'existing', number: '1', date: '', description: '', amount: '0,00' }],
+  }
+  saveRequests([request])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
+  expect((screen.getByLabelText('Datum') as HTMLInputElement).value).toBe(currentDateExample('iso'))
+  expect(loadRequests()[0].receipts.map((receipt) => receipt.date)).toEqual(['', currentDateExample('iso')])
+})
+
+test('selects a zero amount for replacement and shows the currency', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
+  const amount = screen.getByLabelText('Betrag') as HTMLInputElement
+  expect(amount.parentElement?.parentElement?.textContent).toContain('€')
+  expect(amount.getAttribute('aria-describedby')).toBe('receipt-currency')
+  fireEvent.focus(amount)
+  expect([amount.selectionStart, amount.selectionEnd]).toEqual([0, amount.value.length])
+  fireEvent.change(amount, { target: { value: '-12,34' } })
+  amount.setSelectionRange(1, 1)
+  fireEvent.click(amount)
+  expect([amount.selectionStart, amount.selectionEnd]).toEqual([1, 1])
+})
+
+test('formats digit-only receipt dates while preserving other text and cursor edits', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
+  const date = screen.getByLabelText('Datum') as HTMLInputElement
+  fireEvent.change(date, { target: { value: '231' } })
+  expect(date.value).toBe('23.1')
+  fireEvent.change(date, { target: { value: '23122026' } })
+  expect(date.value).toBe('23.12.2026')
+  fireEvent.input(date, {
+    inputType: 'deleteContentBackward',
+    target: { value: '2312.2026', selectionStart: 2, selectionEnd: 2 },
+  })
+  expect(date.value).toBe('21.22.026')
+  expect(date.selectionStart).toBe(1)
+  fireEvent.change(date, { target: { value: 'unklar' } })
+  expect(date.value).toBe('unklar')
+})
+
+test('formats digit-only receipt dates according to ISO settings', () => {
+  saveRequests([{ ...createOpenRequest(), dateFormat: 'iso' }])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
+  const date = screen.getByLabelText('Datum') as HTMLInputElement
+  fireEvent.change(date, { target: { value: '20261' } })
+  expect(date.value).toBe('2026-1')
+  fireEvent.change(date, { target: { value: '20261223' } })
+  expect(date.value).toBe('2026-12-23')
+})
+
+test('uses the default receipt date when generating the PDF', async () => {
+  render(<App />)
+  fireEvent.change(screen.getByLabelText('Name, Vorname'), { target: { value: 'Test' } })
+  fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH AA' } })
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Spende - Verzicht auf Erstattung' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
+  fireEvent.change(screen.getByLabelText('Beschreibung'), { target: { value: 'Test' } })
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+  await waitFor(() => expect(createReimbursementPdf).toHaveBeenCalled())
+  expect(vi.mocked(createReimbursementPdf).mock.calls[0][1].receipts[0].date).toBe(currentDateExample('german'))
+})
+
 test('shows the generated PDF in a preview and offers a download', async () => {
   cleanup()
   render(<App />)
@@ -1074,7 +1156,6 @@ test('applies automatic numbering only to selected requests and new requests', (
   unmount()
   render(<App />)
   fireEvent.click(screen.getByRole('button', { name: 'GH AA' }))
-  expect(screen.getByText('Automatische Belegnummerierung für diesen Antrag: deaktiviert')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
   expect((screen.getByLabelText('Belegnummer') as HTMLInputElement).value).toBe('')
 })
@@ -1423,7 +1504,7 @@ test('collapses receipt controls independently while keeping the total and edits
   expect(receipts.getAttribute('aria-expanded')).toBe('true')
   fireEvent.click(receipts)
   expect(receipts.getAttribute('aria-expanded')).toBe('false')
-  expect(screen.queryByRole('button', { name: 'Beleg hinzufügen' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Beleg hinzufügen' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Belege neu nummerieren' })).toBeNull()
   expect(screen.queryByLabelText('Beschreibung')).toBeNull()
   expect(screen.getByLabelText('Name, Vorname')).toBeTruthy()

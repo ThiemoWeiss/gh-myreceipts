@@ -48,6 +48,7 @@ Status: implemented.
 
 - Store data locally and allow multiple open requests.
 - Add, edit, and delete receipt entries, with a maximum of ten entries per request. A backup merge may temporarily exceed this limit; adding receipts and generating a PDF remain blocked until the count is reduced.
+- Add receipts from the section heading, initializing each new receipt with the current local date. Insert date separators while entering digits, and select zero amounts for replacement.
 - Group applicant details and receipts in independently collapsible sections; keep the receipt total visible when collapsed.
 - Require a receipt number, date, description, and amount for each entered receipt.
 - Calculate the total automatically. Accept positive, negative, and zero amounts with two decimal places.
@@ -73,7 +74,7 @@ Status preferences: applicant defaults and selected-open-request adoption are im
 
 ### 4. Submission and correction
 
-Status: submission, locally retained PDFs, withdrawal, and deletion are implemented and manually verified, including a physical print check. Device and browser coverage remain to be established. Signature and signature-date behavior follow later.
+Status: submission, locally retained PDFs, withdrawal, and deletion are implemented and manually verified, including a physical print check. The user reports satisfactory Firefox testing on a Samsung Galaxy S23 for version 0.8.0; remaining device and browser coverage remains open. Signature and signature-date behavior follow later.
 
 - Validate name, billing office, and at least one receipt. Require IBAN for reimbursement.
 - Add the donation-waiver option, which does not require IBAN.

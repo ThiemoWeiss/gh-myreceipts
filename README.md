@@ -15,7 +15,9 @@ Das obere Feld „Belegnummer“ und die Felder ab „Zahlungsfreigabe“ bleibe
 
 Anträge werden lokal im Browser gespeichert. Über die Reiter wechselst du zwischen offenen und eingereichten Anträgen; standardmäßig sind die offenen Anträge ausgewählt. Mit „Neuen Antrag erstellen“ kannst du weitere Anträge anlegen. Mehrere offene Anträge dürfen dieselbe Abrechnungsstelle haben.
 
-Ein neuer Beleg öffnet sich zur Eingabe. Änderungen werden automatisch gespeichert. Tippe auf die Belegzeile, um die Eingabe ein- oder auszuklappen. Beim Öffnen eines anderen Belegs klappt die Eingabe ebenfalls zu. Das Papierkorbsymbol löscht den jeweiligen Beleg. Der automatisch berechnete Gesamtbetrag bleibt auch bei zugeklapptem Belegbereich sichtbar.
+Mit dem Pluszeichen in der Zeile „Belege“ fügst du einen Beleg hinzu und öffnest ihn zur Eingabe. Änderungen werden automatisch gespeichert. Tippe auf die Belegzeile, um die Eingabe ein- oder auszuklappen. Beim Öffnen eines anderen Belegs klappt die Eingabe ebenfalls zu. Das Papierkorbsymbol löscht den jeweiligen Beleg. Der automatisch berechnete Gesamtbetrag bleibt auch bei zugeklapptem Belegbereich sichtbar.
+
+Ein neuer Beleg erhält zunächst das heutige Datum im Datumsformat des Antrags. Du kannst es ändern. Bei der Zifferneingabe ergänzt die App die Trennzeichen automatisch, zum Beispiel `23122026` zu `23.12.2026`. Bereits gespeicherte Belegdaten werden nicht geändert. Beim Antippen eines leeren Betrags oder `0,00` wird der gesamte Wert zum Überschreiben markiert; das Währungszeichen steht neben dem Feld.
 
 Die automatische Belegnummerierung ist zunächst aktiviert und beginnt pro Antrag bei 1. Neue Belege erhalten die nächste Nummer nach der höchsten vorhandenen positiven ganzzahligen Nummer; andere Nummern werden dabei nicht berücksichtigt. Du kannst jede Nummer ändern. Gelöschte Belege hinterlassen Lücken. Mit „Belege neu nummerieren“ kannst du nach Bestätigung alle Nummern des aktuellen Antrags in ihrer Reihenfolge ab 1 überschreiben.
 
@@ -30,6 +32,8 @@ Das eingereichte PDF bleibt zusammen mit den Antragsdaten lokal erhalten. Nach d
 Im Reiter „Eingereichte Anträge“ kannst du nach Abrechnungsstelle, Einreichungsdatum oder Belegdatum gruppieren und die Gruppen auf- oder absteigend sortieren. Die Gruppen und Anträge sind zunächst zugeklappt. Tippe auf einen Antrag, um seine Daten direkt darunter aufzuklappen; das Papierkorbsymbol daneben löscht ihn nach Bestätigung. Innerhalb einer Gruppe stehen die neuesten Einreichungen zuerst; Anträge ohne bekanntes Einreichungsdatum stehen zuletzt. Ein Antrag mit mehreren Belegdaten erscheint unter jedem dieser Daten. Fehlende oder ungültige Belegdaten stehen in einer eigenen Gruppe.
 
 Für neue Einreichungen speichert die App das lokale Tagesdatum. Bei älteren Einreichungen kannst du ein fehlendes Einreichungsdatum nachtragen; bis dahin erscheint der Antrag in der Gruppe „Einreichungsdatum unbekannt“. Prüfe die Eingabe vor der Bestätigung: Nach dem Speichern kann das Datum nicht geändert werden. Beim Zurückziehen wird es verworfen; bei einer erneuten Einreichung wird das aktuelle Datum gespeichert.
+
+Auch beim Nachtragen kannst du das Datum ohne Trennzeichen eingeben. Hier wird kein Datum vorgegeben, damit du das ursprüngliche Einreichungsdatum bewusst angibst.
 
 Schlägt die PDF-Erzeugung oder -Speicherung fehl, entscheidest du, ob der Antrag offen bleiben oder ohne PDF eingereicht sein soll. Für einen eingereichten Antrag ohne PDF kannst du die Erzeugung erneut versuchen. Fehlgeschlagene Speicherung und Änderungen in anderen Tabs werden angezeigt; prüfe in diesem Fall den Antragsstatus und die lokale Speicherung.
 

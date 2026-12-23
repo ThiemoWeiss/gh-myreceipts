@@ -180,6 +180,23 @@ form {
   font-size: 1rem;
 }
 
+.receipt-section-heading {
+  display: flex;
+  align-items: center;
+}
+
+.receipt-section-heading .form-section-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.add-receipt {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.75rem;
+  font-size: 1.5rem;
+}
+
 .form-section-toggle {
   display: flex;
   flex-wrap: wrap;
@@ -281,6 +298,16 @@ form {
 
 .receipt-fields {
   padding: 1rem;
+}
+
+.receipt-amount-entry {
+  display: flex;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.receipt-amount-entry span {
+  padding-bottom: 0.5rem;
 }
 
 @media (max-width: 35rem) {

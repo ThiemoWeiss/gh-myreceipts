@@ -30,6 +30,59 @@ export function formatDate(value: string, format: DateFormat): string {
   return format === 'german' ? `${day}.${month}.${year}` : `${year}-${month}-${day}`
 }
 
+export function formatDateInput(
+  value: string,
+  previous: string,
+  format: DateFormat,
+  cursor: number,
+  inputType: string,
+): { value: string; cursor: number } {
+  const separator = format === 'german' ? '.' : '-'
+  const allowed = format === 'german' ? /^[\d.]*$/ : /^[\d-]*$/
+  const first = format === 'german' ? 2 : 4
+  const second = first + 2
+  const formatDigits = (digits: string) => digits.slice(0, first)
+    + (digits.length > first ? separator + digits.slice(first, second) : '')
+    + (digits.length > second ? separator + digits.slice(second) : '')
+  const isCanonical = (text: string) => {
+    const digits = text.replace(/\D/g, '')
+    const formatted = formatDigits(digits)
+    return text === formatted || ((digits.length === first || digits.length === second)
+      && text === formatted + separator)
+  }
+  let digits = value.replace(/\D/g, '')
+  const editingCanonicalDate = previous.includes(separator) && isCanonical(previous)
+    && (inputType === 'insertText' || inputType === 'deleteContentBackward' || inputType === 'deleteContentForward')
+  if (!allowed.test(value) || digits.length > 8
+    || (!/^\d*$/.test(value) && !isCanonical(value) && !editingCanonicalDate)) {
+    return { value, cursor }
+  }
+
+  let digitCursor = value.slice(0, cursor).replace(/\D/g, '').length
+  if ((inputType === 'deleteContentBackward' || inputType === 'deleteContentForward')
+    && previous[cursor] === separator
+    && previous.slice(0, cursor) + previous.slice(cursor + 1) === value) {
+    const index = inputType === 'deleteContentBackward' ? digitCursor - 1 : digitCursor
+    if (index >= 0 && index < digits.length) {
+      digits = digits.slice(0, index) + digits.slice(index + 1)
+      if (inputType === 'deleteContentBackward') digitCursor -= 1
+    }
+  }
+
+  const formatted = formatDigits(digits)
+  if (isCanonical(value) && value.endsWith(separator)) {
+    return { value, cursor }
+  }
+
+  let position = 0
+  let seen = 0
+  while (position < formatted.length && seen < digitCursor) {
+    if (/\d/.test(formatted[position])) seen += 1
+    position += 1
+  }
+  return { value: formatted, cursor: position }
+}
+
 export function currentDateExample(format: DateFormat): string {
   const today = new Date()
   const date = `${String(today.getFullYear()).padStart(4, '0')}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`

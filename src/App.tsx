@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { ChangeEvent, FormEvent, SyntheticEvent } from 'react'
 import { createReimbursementPdf } from './pdf'
 import { BackupSection } from './BackupSection'
 import { SubmittedRequestList } from './SubmittedRequestList'
-import { currentDateExample, formatDate, isDateFormat, isValidDate } from './dateFormat'
+import { currentDateExample, formatDate, formatDateInput, isDateFormat, isValidDate } from './dateFormat'
+import type { DateFormat } from './dateFormat'
 import type { ReimbursementData } from './pdf'
 import {
   addReceipt,
@@ -34,6 +35,24 @@ import './App.css'
 function hasReceiptFields(receipt: Receipt): boolean {
   return Boolean(receipt.number.trim() && receipt.date.trim()
     && receipt.description.trim() && receipt.amount.trim())
+}
+
+function selectZeroAmount(event: SyntheticEvent<HTMLInputElement>) {
+  const input = event.currentTarget
+  if (!input.value.trim() || parseReceiptAmount(input.value) === 0) input.select()
+}
+
+function readDateInput(event: ChangeEvent<HTMLInputElement>, previous: string, format: DateFormat): string {
+  const input = event.target
+  const nativeEvent = event.nativeEvent
+  const inputType = 'inputType' in nativeEvent && typeof nativeEvent.inputType === 'string'
+    ? nativeEvent.inputType : ''
+  const formatted = formatDateInput(
+    input.value, previous, format, input.selectionStart ?? input.value.length, inputType,
+  )
+  input.value = formatted.value
+  input.setSelectionRange(formatted.cursor, formatted.cursor)
+  return formatted.value
 }
 
 function createRequestWithPreferences(requests: ReimbursementRequest[], preferences: Preferences): ReimbursementRequest {
@@ -308,7 +327,7 @@ export default function App() {
     try {
       const updatedRequest = addReceipt(activeRequest, {
         number: activeRequest.automaticReceiptNumbering ? nextReceiptNumber(activeRequest.receipts) : '',
-        date: '',
+        date: currentDateExample(activeRequest.dateFormat),
         description: '',
         amount: '0,00',
       })
@@ -319,6 +338,7 @@ export default function App() {
           request.id === activeRequest.id
             ? updatedRequest
             : request))
+      setReceiptsOpen(true)
       setExpandedReceiptId(newReceipt.id)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Beleg konnte nicht hinzugefügt werden.')
@@ -586,8 +606,14 @@ export default function App() {
               Einreichungsdatum nachtragen
               <input value={manualSubmissionDate.requestId === activeRequest.id ? manualSubmissionDate.value : ''}
                 placeholder={activeRequest.dateFormat === 'german' ? 'TT.MM.JJJJ' : 'JJJJ-MM-TT'}
+                inputMode="numeric"
                 disabled={submissionBusy}
-                onChange={(event) => setManualSubmissionDate({ requestId: activeRequest.id, value: event.target.value })} />
+                onChange={(event) => setManualSubmissionDate({
+                  requestId: activeRequest.id,
+                  value: readDateInput(
+                    event, manualSubmissionDate.requestId === activeRequest.id ? manualSubmissionDate.value : '', activeRequest.dateFormat,
+                  ),
+                })} />
             </label>
             <p>Das Datum kann nach dem Speichern nicht geändert werden.</p>
             <button type="button" disabled={submissionBusy} onClick={saveManualSubmissionDate}>Einreichungsdatum speichern</button>
@@ -669,6 +695,7 @@ export default function App() {
         </section>
 
         <section className="form-section">
+        <div className="receipt-section-heading">
         <h2 className="form-section-heading">
         <button
           type="button"
@@ -683,6 +710,10 @@ export default function App() {
           </span>
         </button>
         </h2>
+        <button type="button" className="add-receipt" aria-label="Beleg hinzufügen" title="Beleg hinzufügen"
+          onClick={addActiveReceipt}
+          disabled={activeRequest.status === 'submitted' || submissionBusy || activeRequest.receipts.length >= 10}>+</button>
+        </div>
         {hasDuplicateReceiptNumbers(activeRequest.receipts) && (
           <p role="status" className="form-section-warning">Belegnummern sind mehrfach vergeben. Das PDF kann trotzdem erzeugt werden.</p>
         )}
@@ -741,11 +772,12 @@ export default function App() {
             <input
               value={receipt.date}
               disabled={activeRequest.status === 'submitted' || submissionBusy}
+              inputMode="numeric"
               placeholder={activeRequest.dateFormat === 'german' ? 'TT.MM.JJJJ' : 'JJJJ-MM-TT'}
               aria-invalid={invalidDateIds.has(receipt.id) || undefined}
               aria-describedby={invalidDateIds.has(receipt.id) ? 'receipt-date-warning' : undefined}
               onChange={(event) => updateActiveReceipt(receipt.id, {
-                date: event.target.value,
+                date: readDateInput(event, receipt.date, activeRequest.dateFormat),
               })}
               onBlur={(event) => updateActiveReceipt(receipt.id, {
                 date: formatDate(event.target.value, activeRequest.dateFormat),
@@ -762,11 +794,15 @@ export default function App() {
               })}
             />
           </label>
+          <div className="receipt-amount-entry">
           <label>
             Betrag
             <input
               value={receipt.amount}
               disabled={activeRequest.status === 'submitted' || submissionBusy}
+              aria-describedby="receipt-currency"
+              onFocus={selectZeroAmount}
+              onClick={selectZeroAmount}
               onChange={(event) => updateActiveReceipt(receipt.id, {
                 amount: event.target.value,
               })}
@@ -775,19 +811,13 @@ export default function App() {
               })}
             />
           </label>
+          <span id="receipt-currency">€</span>
+          </div>
             </div>
             )}
           </section>
         ))}
 
-        <p>Automatische Belegnummerierung für diesen Antrag: {activeRequest.automaticReceiptNumbering ? 'aktiviert' : 'deaktiviert'}</p>
-        <button
-          type="button"
-          onClick={addActiveReceipt}
-          disabled={activeRequest.status === 'submitted' || submissionBusy || activeRequest.receipts.length >= 10}
-        >
-          Beleg hinzufügen
-        </button>
         <button type="button" onClick={renumberReceipts} disabled={activeRequest.status === 'submitted' || submissionBusy || activeRequest.receipts.length === 0}>
           Belege neu nummerieren
         </button>
