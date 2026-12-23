@@ -7,6 +7,7 @@ import {
   captureBackupStorage,
   findImportConflicts,
   hasUnreadablePreferences,
+  introducesOpenOfficeDuplicate,
   parseBackup,
   persistImportedBackup,
   resolveImportConflict,
@@ -234,7 +235,12 @@ export function BackupSection({
 
   const resolveConflict = (resolution: 'replace' | 'merge') => {
     if (!plan?.conflict) return
-    const replacement = resolveImportConflict(plan.conflict, plan.backup.requests[plan.index], resolution)
+    const incoming = plan.backup.requests[plan.index]
+    if (resolution === 'replace' && introducesOpenOfficeDuplicate(plan.requests, incoming, plan.conflict.id)) {
+      setError('Beim Ersetzen gäbe es für diese Abrechnungsstelle einen weiteren offenen Antrag.')
+      return
+    }
+    const replacement = resolveImportConflict(plan.conflict, incoming, resolution)
     advance({
       ...plan,
       requests: plan.requests.map((request) => request.id === plan.conflict?.id ? replacement : request),
@@ -252,11 +258,20 @@ export function BackupSection({
       setError('Ein Antrag mit derselben ID kann nicht zusätzlich importiert werden.')
       return
     }
+    if (introducesOpenOfficeDuplicate(plan.requests, incoming)) {
+      setError('Für diese Abrechnungsstelle gibt es bereits einen offenen Antrag.')
+      return
+    }
     advance({
       ...plan, requests: [...plan.requests, incoming], index: plan.index + 1,
       added: plan.added + 1, conflict: undefined, conflicts: undefined, step: 'current',
     })
   }
+
+  const incoming = plan?.backup.requests[plan.index]
+  const duplicateAddition = Boolean(plan && incoming && introducesOpenOfficeDuplicate(plan.requests, incoming))
+  const duplicateReplacement = Boolean(plan?.conflict && incoming
+    && introducesOpenOfficeDuplicate(plan.requests, incoming, plan.conflict.id))
 
   return (
     <section className="backup-section" aria-labelledby="backup-heading">
@@ -306,7 +321,8 @@ export function BackupSection({
               {request.billingOffice} · {request.applicantName || 'kein Name'} · {request.receipts.length} Belege · {request.status === 'submitted' ? 'eingereicht' : 'offen'}
             </button>
           ))}
-          <button type="button" onClick={addSeparateRequest}>Als weiteren Antrag hinzufügen</button>
+          {duplicateAddition && <p>Für diese Abrechnungsstelle gibt es bereits einen offenen Antrag. Ein weiterer offener Antrag kann nicht importiert werden.</p>}
+          <button type="button" onClick={addSeparateRequest} disabled={duplicateAddition}>Als weiteren Antrag hinzufügen</button>
         </div>
       )}
       {plan?.conflict && (
@@ -322,7 +338,10 @@ export function BackupSection({
           <p>Sicherung: {plan.backup.requests[plan.index].applicantName || 'kein Name'}, {plan.backup.requests[plan.index].billingOffice || 'keine Abrechnungsstelle'}, {plan.backup.requests[plan.index].receipts.length} Belege</p>
           <p>Status Sicherung: {plan.backup.requests[plan.index].status === 'submitted' ? 'eingereicht' : 'offen'}</p>
           {plan.conflict.id !== plan.backup.requests[plan.index].id && (
-            <button type="button" onClick={addSeparateRequest}>Als weiteren Antrag hinzufügen</button>
+            <>
+              {duplicateAddition && <p>Für diese Abrechnungsstelle gibt es bereits einen offenen Antrag. Ein weiterer offener Antrag kann nicht importiert werden.</p>}
+              <button type="button" onClick={addSeparateRequest} disabled={duplicateAddition}>Als weiteren Antrag hinzufügen</button>
+            </>
           )}
           {[{ label: 'Vorhandene Daten', request: plan.conflict }, {
             label: 'Daten aus der Sicherung', request: plan.backup.requests[plan.index],
@@ -351,8 +370,10 @@ export function BackupSection({
               <p>Soll der vorhandene Antrag ersetzt werden? Beim Zusammenführen bleiben seine Antragsdaten und gleich identifizierte Belege erhalten.</p>
               {(plan.conflict.status === 'submitted' || plan.backup.requests[plan.index].status === 'submitted')
                 && <p>Eingereichte Anträge können nicht zusammengeführt werden.</p>}
-              <button type="button" onClick={() => resolveConflict('replace')}>Antrag ersetzen</button>
+              {duplicateReplacement && <p>Beim Ersetzen entsteht ein weiterer offener Antrag, obwohl für diese Abrechnungsstelle bereits ein offener Antrag besteht.</p>}
+              <button type="button" onClick={() => resolveConflict('replace')} disabled={duplicateReplacement}>Antrag ersetzen</button>
               <button type="button" onClick={() => resolveConflict('merge')} disabled={plan.conflict.status === 'submitted' || plan.backup.requests[plan.index].status === 'submitted'}>Anträge zusammenführen</button>
+              <button type="button" onClick={() => setPlan({ ...plan, step: 'current' })}>Zurück zur Auswahl</button>
             </>
           )}
         </div>

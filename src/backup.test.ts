@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createDefaultPreferences, loadPreferences, savePreferences } from './preferencesStore'
 import { createOpenRequest, loadRequests, saveRequests } from './requestStore'
-import { captureBackupStorage, findImportConflicts, parseBackup, persistImportedBackup, resolveImportConflict, serializeBackup } from './backup'
+import { captureBackupStorage, findImportConflicts, introducesOpenOfficeDuplicate, parseBackup, persistImportedBackup, resolveImportConflict, serializeBackup } from './backup'
 
 beforeEach(() => localStorage.clear())
 afterEach(() => vi.restoreAllMocks())
@@ -175,6 +175,18 @@ describe('local backup', () => {
     const second = { ...createOpenRequest(), billingOffice: 'GH AA' }
     expect(findImportConflicts([first, second], { ...createOpenRequest(), billingOffice: 'GH AA' })).toEqual([first, second])
     expect(findImportConflicts([first, second], { ...first, billingOffice: 'GH AA' })).toEqual([first])
+  })
+
+  test('detects new open-office duplicates without blocking submitted requests or existing duplicates', () => {
+    const first = { ...createOpenRequest(), billingOffice: 'GH AA' }
+    const second = { ...createOpenRequest(), billingOffice: 'GH AA' }
+    const submitted = { ...createOpenRequest(), status: 'submitted' as const, billingOffice: 'GH AA' }
+    const incoming = { ...createOpenRequest(), billingOffice: 'GH AA' }
+    expect(introducesOpenOfficeDuplicate([first], incoming)).toBe(true)
+    expect(introducesOpenOfficeDuplicate([first, submitted], incoming, submitted.id)).toBe(true)
+    expect(introducesOpenOfficeDuplicate([first, second], incoming, first.id)).toBe(false)
+    expect(introducesOpenOfficeDuplicate([first], submitted)).toBe(false)
+    expect(introducesOpenOfficeDuplicate([submitted], incoming)).toBe(false)
   })
 
   test('does not merge either into or from a submitted request', () => {
