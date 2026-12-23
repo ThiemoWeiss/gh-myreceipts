@@ -58,7 +58,11 @@ function readDateInput(event: ChangeEvent<HTMLInputElement>, previous: string, f
 function createRequestWithPreferences(requests: ReimbursementRequest[], preferences: Preferences): ReimbursementRequest {
   const request = createOpenRequest()
   const updated = applyPreferencesToOpenRequests([...requests, request], [request.id], preferences)
-  return updated[updated.length - 1]
+  const created = updated[updated.length - 1]
+  return created.billingOffice && requests.some((existing) =>
+    existing.status === 'open' && existing.billingOffice === created.billingOffice)
+    ? { ...created, billingOffice: '' }
+    : created
 }
 
 function readPreferences() {
@@ -153,6 +157,12 @@ export default function App() {
   }, [preferences.appearance])
 
   const activeRequest = requests.find((request) => request.id === activeRequestId) ?? requests[0]!
+  const openRequests = requests.filter((request) => request.status === 'open')
+  const createRequestReason = openRequests.some((request) => !request.billingOffice)
+    ? 'Weise zuerst dem offenen Antrag ohne Abrechnungsstelle eine Abrechnungsstelle zu.'
+    : billingOffices.every((office) => openRequests.some((request) => request.billingOffice === office))
+      ? 'Alle Abrechnungsstellen haben bereits einen offenen Antrag.'
+      : ''
   const hasValidReceipt = activeRequest.receipts.some((receipt) =>
     hasReceiptFields(receipt) && parseReceiptAmount(receipt.amount) !== null)
   const invalidDateIds = new Set(activeRequest.receipts
@@ -228,6 +238,10 @@ export default function App() {
   }
 
   const createRequest = () => {
+    if (createRequestReason) {
+      setError(createRequestReason)
+      return
+    }
     const savedPreferences = refreshPreferences()
     const request = createRequestWithPreferences(requests, savedPreferences)
     setRequests((current) => [...current, request])
@@ -1078,7 +1092,11 @@ export default function App() {
           </button>
         ))}
         {requestTab === 'open' && (
-          <button type="button" onClick={createRequest} disabled={submissionBusy}>Neuen Antrag erstellen</button>
+          <>
+            <button type="button" onClick={createRequest} disabled={submissionBusy || Boolean(createRequestReason)}
+              aria-describedby={createRequestReason ? 'create-request-hint' : undefined}>Neuen Antrag erstellen</button>
+            {createRequestReason && <p id="create-request-hint">{createRequestReason}</p>}
+          </>
         )}
         </div>
         {requestTab === 'open' && (

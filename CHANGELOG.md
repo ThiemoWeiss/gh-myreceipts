@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Move receipt creation to the section heading and remove the numbering-status text
 - Default new receipt dates to today and add automatic date separators
 - Select zero amounts for replacement and show the currency beside the input
+- Avoid preselecting an occupied billing office for a new request; block creation while an open request is unassigned or all offices are occupied
+- Prevent backup import from adding further open-request duplicates for an occupied office
 
 ## [0.8.0] - 2026-12-23
 

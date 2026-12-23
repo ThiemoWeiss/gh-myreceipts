@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App'
 import { createDefaultPreferences, savePreferences } from './preferencesStore'
 import { createReimbursementPdf } from './pdf'
-import { createOpenRequest, loadRequests, saveRequests } from './requestStore'
+import { billingOffices, createOpenRequest, loadRequests, saveRequests } from './requestStore'
 import { serializeBackup } from './backup'
 import { currentDateExample } from './dateFormat'
 
@@ -53,6 +53,7 @@ test('opens Einstellungen with an accessible icon-only button and preserves old 
 
 test('applies independent section defaults after settings and on startup, but not request switches', () => {
   const { unmount } = render(<App />)
+  fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH AA' } })
   fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
   fireEvent.click(screen.getByRole('checkbox', { name: 'Antragsdaten standardmäßig aufgeklappt' }))
   fireEvent.click(screen.getByRole('checkbox', { name: 'Belege standardmäßig aufgeklappt' }))
@@ -740,7 +741,7 @@ test('skips an outdated conflicting request without changing the existing reques
   expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Erika Muster')
 })
 
-test('lets the user select among several office conflicts or keep a separate request', async () => {
+test('prevents adding another open office duplicate during import while preserving existing duplicates', async () => {
   const first = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Erster' }
   const second = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Zweiter' }
   const incoming = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Importiert' }
@@ -750,11 +751,47 @@ test('lets the user select among several office conflicts or keep a separate req
   const file = new File([serializeBackup(createDefaultPreferences(), [incoming])], 'backup.json')
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   expect(await screen.findByText(/mehrere vorhandene Anträge/)).toBeTruthy()
+  expect((screen.getByRole('button', { name: 'Als weiteren Antrag hinzufügen' }) as HTMLButtonElement).disabled).toBe(true)
   fireEvent.click(screen.getByRole('button', { name: 'Vorhandenen Antrag 2 auswählen' }))
   expect(screen.getByText(/Vorhanden: Zweiter/)).toBeTruthy()
+  expect((screen.getByRole('button', { name: 'Als weiteren Antrag hinzufügen' }) as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Ja, importieren' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Antrag ersetzen' }))
+  expect((await screen.findByRole('status')).textContent).toContain('1 ersetzt')
+  expect(loadRequests().map((request) => request.applicantName)).toEqual(['Erster', 'Importiert'])
+})
+
+test('allows importing a submitted request alongside an open request at the same office', async () => {
+  const existing = { ...createOpenRequest(), billingOffice: 'GH AA' }
+  const incoming = { ...createOpenRequest(), status: 'submitted' as const, billingOffice: 'GH AA' }
+  saveRequests([existing])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
+  const file = new File([serializeBackup(createDefaultPreferences(), [incoming])], 'backup.json')
+  fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
+  await screen.findByText(/Ist der zu importierende Antrag noch aktuell/)
   fireEvent.click(screen.getByRole('button', { name: 'Als weiteren Antrag hinzufügen' }))
   expect((await screen.findByRole('status')).textContent).toContain('1 hinzugefügt')
-  expect(loadRequests().map((request) => request.applicantName)).toEqual(['Erster', 'Zweiter', 'Importiert'])
+  expect(loadRequests().map((request) => request.status)).toEqual(['open', 'submitted'])
+})
+
+test('prevents replacing an ID match if the replacement would create another open office duplicate', async () => {
+  const existing = { ...createOpenRequest(), billingOffice: 'GH AA' }
+  const other = { ...createOpenRequest(), billingOffice: 'GH DON' }
+  const incoming = { ...existing, billingOffice: 'GH DON' }
+  saveRequests([existing, other])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }))
+  const file = new File([serializeBackup(createDefaultPreferences(), [incoming])], 'backup.json')
+  fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
+  await screen.findByText(/Ist der zu importierende Antrag noch aktuell/)
+  fireEvent.click(screen.getByRole('button', { name: 'Ja, importieren' }))
+  expect((screen.getByRole('button', { name: 'Antrag ersetzen' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.getByText(/Beim Ersetzen.*bereits ein offener Antrag/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Zurück zur Auswahl' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Nein, auslassen' }))
+  expect((await screen.findByRole('status')).textContent).toContain('1 ausgelassen')
+  expect(loadRequests()).toEqual([existing, other])
 })
 
 test('selects an open request when an import replaces the active one with a submitted request', async () => {
@@ -1112,7 +1149,9 @@ test('shows the generated PDF in a preview and offers a download', async () => {
 test('creates a second open request and manages its receipts', () => {
   cleanup()
   render(<App />)
+  fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH AA' } })
   fireEvent.click(screen.getByRole('button', { name: 'Neuen Antrag erstellen' }))
+  expect(loadRequests()).toHaveLength(2)
   expect(screen.getAllByRole('button', { name: /^Bitte Abrechnungsstelle wählen/ }).length).toBeGreaterThan(0)
   fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH FLB' } })
   expect(screen.getAllByRole('button', { name: 'GH FLB' }).length).toBeGreaterThan(0)
@@ -1123,6 +1162,7 @@ test('creates a second open request and manages its receipts', () => {
 
 test('numbers new receipts after the highest existing integer without renumbering deletions', () => {
   render(<App />)
+  fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH AA' } })
   fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
   fireEvent.change(screen.getByLabelText('Belegnummer'), { target: { value: '3' } })
   fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
@@ -1244,9 +1284,11 @@ test('offers an office already used by another open request', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Neuen Antrag erstellen' }))
   const officeSelect = screen.getByLabelText('Abrechnungsstelle') as HTMLSelectElement
   expect(Array.from(officeSelect.options).some((option) => option.value === 'GH FLB')).toBe(true)
+  fireEvent.change(officeSelect, { target: { value: 'GH FLB' } })
+  expect(loadRequests().map((request) => request.billingOffice)).toEqual(['GH FLB', 'GH FLB'])
 })
 
-test('applies saved preferences to new requests even when their office is already in use', () => {
+test('leaves an occupied default office empty for a new request while applying other defaults', () => {
   savePreferences({
     ...createDefaultPreferences(),
     applicantName: 'Erika Muster', email: 'erika@example.test', iban: '',
@@ -1261,15 +1303,56 @@ test('applies saved preferences to new requests even when their office is alread
   expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Erika Muster')
   expect((screen.getByLabelText('E-Mail-Adresse') as HTMLInputElement).value).toBe('erika@example.test')
   expect((screen.getByRole('checkbox', { name: 'Spende - Verzicht auf Erstattung' }) as HTMLInputElement).checked).toBe(true)
-  expect(office.value).toBe('GH AA')
+  expect(office.value).toBe('')
   expect(Array.from(office.options).some((option) => option.value === 'GH AA')).toBe(true)
   expect(screen.queryByRole('status')).toBeNull()
 
-  fireEvent.click(screen.getByRole('button', { name: /GH AA.*1/ }))
+  expect((screen.getByRole('button', { name: 'Neuen Antrag erstellen' }) as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.change(office, { target: { value: 'GH FLB' } })
+  fireEvent.click(screen.getByRole('button', { name: 'GH AA' }))
   fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH DON' } })
   fireEvent.click(screen.getByRole('button', { name: 'Neuen Antrag erstellen' }))
   expect((screen.getByLabelText('Abrechnungsstelle') as HTMLSelectElement).value).toBe('GH AA')
   expect(screen.queryByRole('status')).toBeNull()
+})
+
+test('blocks creating requests while an open request is unassigned or all offices are occupied', () => {
+  const requests = billingOffices.map((billingOffice) => ({ ...createOpenRequest(), billingOffice }))
+  saveRequests(requests)
+  render(<App />)
+  const add = screen.getByRole('button', { name: 'Neuen Antrag erstellen' }) as HTMLButtonElement
+  expect(add.disabled).toBe(true)
+  expect(screen.getByText(/Alle Abrechnungsstellen haben bereits einen offenen Antrag/)).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: '' } })
+  expect(add.disabled).toBe(true)
+  expect(screen.getByText(/Weise zuerst.*eine Abrechnungsstelle zu/)).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH AA' } })
+  expect(add.disabled).toBe(true)
+})
+
+test('allows another new request only after the previous unassigned request receives an office', () => {
+  render(<App />)
+  const add = screen.getByRole('button', { name: 'Neuen Antrag erstellen' }) as HTMLButtonElement
+  expect(add.disabled).toBe(true)
+  fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH AA' } })
+  expect(add.disabled).toBe(false)
+  fireEvent.click(add)
+  expect(loadRequests()).toHaveLength(2)
+  expect((screen.getByLabelText('Abrechnungsstelle') as HTMLSelectElement).value).toBe('')
+  expect(add.disabled).toBe(true)
+  fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH DON' } })
+  expect(add.disabled).toBe(false)
+})
+
+test('does not count submitted requests as occupied default offices', () => {
+  savePreferences({ ...createDefaultPreferences(), billingOffice: 'GH AA' })
+  saveRequests([
+    { ...createOpenRequest(), status: 'submitted', billingOffice: 'GH AA' },
+    { ...createOpenRequest(), billingOffice: 'GH DON' },
+  ])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Neuen Antrag erstellen' }))
+  expect((screen.getByLabelText('Abrechnungsstelle') as HTMLSelectElement).value).toBe('GH AA')
 })
 
 test('applies the same default office to an additional selected request', () => {

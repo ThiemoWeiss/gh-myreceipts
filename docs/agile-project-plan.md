@@ -47,6 +47,7 @@ Acceptance:
 Status: implemented.
 
 - Store data locally and allow multiple open requests.
+- Allow creating a new request only when no open request lacks a billing office and at least one office has no open request. Leave an occupied default office blank; later manual changes, preference adoption, or withdrawal may create duplicates.
 - Add, edit, and delete receipt entries, with a maximum of ten entries per request. A backup merge may temporarily exceed this limit; adding receipts and generating a PDF remain blocked until the count is reduced.
 - Add receipts from the section heading, initializing each new receipt with the current local date. Insert date separators while entering digits, and select zero amounts for replacement.
 - Group applicant details and receipts in independently collapsible sections; keep the receipt total visible when collapsed.
@@ -91,6 +92,7 @@ Status: local JSON export and import for requests, submitted PDFs, and preferenc
 
 - Provide local export and import for settings and requests. At export, let the user choose whether to include the locally stored signature once signature support exists, and warn about the risks.
 - Ask whether each conflicting imported request is current; let the user skip it, replace the existing request, or merge receipts. Keep existing request fields and matching receipt IDs when merging. Do not write staged imports until all conflicts are resolved.
+- Preserve existing duplicate open offices, but do not add more through backup import. Submitted requests do not occupy an open-request office.
 - With explicit confirmation, allow unreadable stored requests or preferences to be replaced from a backup. Check for storage changes during import and report save or rollback failures.
 - Verify the supported Android experience using available devices and browsers.
 - Test iPhone and iPad when devices become available; until then, document those platforms as untested.
@@ -107,7 +109,7 @@ The milestones are a proposed ordering, not a commitment to implement each as on
 
 - **PDF library:** pdf-lib is selected for the first vertical slice. It supports loading and modifying the supplied one-page PDF, browser-based output, MIT licensing, maintenance, and automated verification. jsPDF can create PDF documents but requires additional template-overlay integration for this workflow.
 - **Minimum browser versions:** test Chrome and Firefox on Android 17 first. iPhone and iPad remain untested until practical device testing is available; no Apple tester is assigned yet.
-- **Backup import:** existing settings take precedence. For each request-ID or billing-office conflict, the user decides whether to skip or replace; requests with distinct IDs can also be added separately. Select among multiple billing-office matches; exact ID matches take precedence. Only open requests can be merged, retaining existing request fields and receipt IDs.
+- **Backup import:** existing settings take precedence. For each request-ID or billing-office conflict, the user decides whether to skip or replace; requests with distinct IDs can also be added separately unless this would add another open request for an already occupied office. Select among multiple billing-office matches; exact ID matches take precedence. Only open requests can be merged, retaining existing request fields and receipt IDs.
 - **Receipt numbering:** warn for duplicate receipt numbers but allow submission. A deleted receipt does not trigger automatic renumbering; renumbering is a separate manual action.
 - **Numbering details:** automatic numbering defaults to on for existing and new requests. A new receipt uses one more than the highest existing positive integer; non-integer numbers are ignored. Duplicate comparison trims outer whitespace but otherwise compares exact text. Confirm before renumbering all receipts in an open request.
 - **Submitted request PDF:** freeze submitted-request data and PDF output as-is. Configuration changes must not change them.

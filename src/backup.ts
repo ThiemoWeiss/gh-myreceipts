@@ -148,6 +148,18 @@ export function findImportConflicts(requests: ReimbursementRequest[], incoming: 
     : []
 }
 
+export function introducesOpenOfficeDuplicate(
+  requests: ReimbursementRequest[],
+  incoming: ReimbursementRequest,
+  replacedId?: string,
+): boolean {
+  if (incoming.status !== 'open' || !incoming.billingOffice) return false
+  const replacesSameOffice = requests.some((request) =>
+    request.id === replacedId && request.status === 'open' && request.billingOffice === incoming.billingOffice)
+  return !replacesSameOffice && requests.some((request) =>
+    request.id !== replacedId && request.status === 'open' && request.billingOffice === incoming.billingOffice)
+}
+
 export function resolveImportConflict(
   existing: ReimbursementRequest,
   incoming: ReimbursementRequest,
