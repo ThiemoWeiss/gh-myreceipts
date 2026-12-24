@@ -68,6 +68,7 @@ Status preferences: applicant defaults and selected-open-request adoption are im
 - Provide independent default expansion settings for applicant details and receipts. Apply them at startup and when returning from settings; keep manual changes when switching requests.
 - Automatic receipt numbering is a default for new requests and can be adopted by individually selected open requests.
 - Provide defaults for donation waiver, applicant name, email, IBAN, and exactly one billing office.
+- Allow the user to save those five fields from an open or submitted request as defaults after confirmation, including empty values. Keep other settings and existing requests unchanged.
 - The form lists these billing offices: GH AA, GH DON, GH FLB, GH GD, GH NÖ, GH SHA, GH WÜ, and GH Zentrale.
 - Provide settings for automatic receipt numbering, automatic applicant-signature date on submission, currency symbol, and use of a locally copied JPG or PNG signature.
 - Offer `YYYY-mm-dd` and `dd.mm.YYYY` for date input and display, previewed using the current date; default to `dd.mm.YYYY`.

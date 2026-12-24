@@ -311,7 +311,8 @@ form {
 }
 
 .delete-receipt,
-.pdf-button {
+.pdf-button,
+.save-defaults-button {
   display: grid;
   place-items: center;
   min-width: 2.75rem;

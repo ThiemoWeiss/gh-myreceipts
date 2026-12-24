@@ -139,6 +139,7 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [pendingRequestPreferences, setPendingRequestPreferences] = useState<Preferences | null>(null)
   const [officeSelectionError, setOfficeSelectionError] = useState('')
+  const [savedDefaultsRequestId, setSavedDefaultsRequestId] = useState<string | null>(null)
   const [applicantDetailsOpen, setApplicantDetailsOpen] = useState(initialPreferences.value.applicantDetailsInitiallyOpen)
   const [receiptsOpen, setReceiptsOpen] = useState(initialPreferences.value.receiptsInitiallyOpen)
   const [expandedReceiptId, setExpandedReceiptId] = useState<string | null>(null)
@@ -276,6 +277,7 @@ export default function App() {
     field: 'applicantName' | 'email' | 'iban' | 'donationWaiver' | 'billingOffice',
     value: string | boolean,
   ) => {
+    setSavedDefaultsRequestId(null)
     updateRequest({ [field]: value })
   }
 
@@ -360,17 +362,34 @@ export default function App() {
     setConfigurationOpen(false)
   }
 
-  const updatePreferences = (changes: Partial<Preferences>) => {
+  const updatePreferences = (changes: Partial<Preferences>): boolean => {
     const nextPreferences = { ...preferences, ...changes }
     try {
       if (!preferencesEqual(loadPreferences(), preferences)) {
         setPreferencesError('Die Einstellungen wurden zwischenzeitlich geändert. Öffne die Einstellungen erneut, bevor du sie änderst.')
-        return
+        return false
       }
       savePreferences(nextPreferences)
       setPreferences(nextPreferences)
+      return true
     } catch {
       setPreferencesError('Die Vorgaben konnten nicht gespeichert werden. Die Änderung wurde nicht übernommen; ihre Bearbeitung ist gesperrt.')
+      return false
+    }
+  }
+
+  const saveRequestDefaults = () => {
+    if (preferencesError || submissionBusy) return
+    if (!window.confirm('Antragsdaten als Vorgaben speichern? Bestehende Vorgaben werden auch durch leere Felder ersetzt.')) return
+    setSavedDefaultsRequestId(null)
+    if (updatePreferences({
+      applicantName: activeRequest.applicantName,
+      email: activeRequest.email,
+      iban: activeRequest.iban,
+      billingOffice: activeRequest.billingOffice,
+      donationWaiver: activeRequest.donationWaiver,
+    })) {
+      setSavedDefaultsRequestId(activeRequest.id)
     }
   }
 
@@ -817,6 +836,14 @@ export default function App() {
             required={!activeRequest.donationWaiver}
           />
         </label>
+        <button type="button" className="save-defaults-button" onClick={saveRequestDefaults}
+          aria-label="Antragsdaten als Vorgaben speichern" title="Antragsdaten als Vorgaben speichern"
+          disabled={Boolean(preferencesError) || submissionBusy}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+            <path d="M4 3h13l3 3v15H4z M7 3v6h9V3 M7 21v-8h10v8 M13 5v2" />
+          </svg>
+        </button>
+        {savedDefaultsRequestId === activeRequest.id && <p role="status">Vorgaben gespeichert.</p>}
         </div>
         )}
         </section>

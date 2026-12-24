@@ -47,6 +47,8 @@ Mit „Antrag zurückziehen“ wird der Antrag nach Bestätigung wieder bearbeit
 
 Dort werden auch Vorgaben für Name, E-Mail, IBAN, Spendenverzicht und Abrechnungsstelle lokal gespeichert. Wähle offene Anträge aus und übernimm die Vorgaben mit „Vorgaben übernehmen“. Mit „Zurück zum Antrag“ kehrst du zum Formular zurück.
 
+Mit der Diskette unter „Antragsdaten“ kannst du diese fünf Angaben aus einem offenen oder eingereichten Antrag nach Bestätigung als Vorgaben speichern. Auch leere Felder ersetzen vorhandene Vorgaben. Andere Einstellungen und bereits vorhandene Anträge bleiben dabei unverändert; offene Anträge kannst du bei Bedarf anschließend in den Einstellungen auswählen und die Vorgaben übernehmen. Ein gespeicherter eingereichter Antrag und sein PDF werden nicht verändert.
+
 Für das Datum stehen `TT.MM.JJJJ` (Standard) und `JJJJ-MM-TT` zur Auswahl; die Einstellungen zeigen Beispiele mit dem aktuellen Datum. Die Vorgabe gilt für neue Anträge und für ausgewählte Anträge nach „Vorgaben übernehmen“. Dabei werden auch die übrigen Vorgaben übernommen. Eindeutig gültige Datumsangaben werden ins gewählte Format umgewandelt; unvollständige, ungültige oder anders geschriebene Angaben bleiben unverändert. Die App warnt davor und markiert die betroffenen Belege und Datumsfelder rot, erlaubt aber die PDF-Erzeugung mit diesen unveränderten Angaben. Gültige Daten erscheinen im PDF im Format des jeweiligen Antrags.
 
 Für „Antragsdaten“ und „Belege“ kannst du unabhängig festlegen, ob sie standardmäßig aufgeklappt sind. Die Vorgaben gelten beim Appstart und nach der Rückkehr aus den Einstellungen; beim Wechsel zwischen Anträgen bleibt der aktuelle Zustand erhalten.
