@@ -34,7 +34,7 @@ The user interacts with the PWA on their device. GitHub Pages serves the applica
 
 The app must not send requests, IBANs, or signatures to GitHub Pages or another service. Serving the app still involves ordinary network connections to the hosting provider. Printing necessarily transfers the document to the selected printer.
 
-Signature support is under development. The app stores a locally normalized JPG or PNG copy and retains the adopted copy per request. PNG alpha is preserved; JPGs use multiply blending over the form, which may darken nonwhite backgrounds. The local backup exports and imports requests and preferences as a JSON file, with an explicit choice about including signature graphics. Stored submitted PDFs can contain a signature regardless of that choice. The app warns that backups contain sensitive personal data and that the operating system or a cloud-synchronized destination can copy an exported file beyond the device. The app cannot guarantee the behavior of external synchronization.
+The app stores a locally normalized JPG or PNG signature copy and retains the adopted copy per request. PNG alpha is preserved; JPGs use multiply blending over the form, which may darken nonwhite backgrounds. The local backup exports and imports requests and preferences as a JSON file, with an explicit choice about including signature graphics. Stored submitted PDFs can contain a signature regardless of that choice. The app warns that backups contain sensitive personal data and that the operating system or a cloud-synchronized destination can copy an exported file beyond the device. The app cannot guarantee the behavior of external synchronization.
 
 ## 4. Proposed building blocks
 
@@ -59,16 +59,16 @@ The user enters one reimbursement request and one receipt in German and generate
 
 1. The user edits an open request with up to ten receipts.
 2. The app checks the required request and receipt fields.
-3. On submission, the request is stored as submitted with the local calendar date; the PDF is generated, stored locally, and displayed for printing. Optional applicant-signature dates and JPG/PNG signatures are under development.
+3. On submission, the request is stored as submitted with the local calendar date; the PDF is generated, stored locally, and displayed for printing. The applicant-signature date and JPG/PNG signature are independently optional.
 4. The user starts printing explicitly. The browser cannot reliably confirm that paper was printed or distinguish every dialog outcome.
 5. On PDF-generation or PDF-storage failure, the user decides the request status. Storage errors and concurrent changes are reported. After the print dialog, status changes are available through a separate action rather than an automatic prompt.
-6. A submitted request can be withdrawn and corrected; withdrawal discards the stored PDF and submission date. A submitted request can also be deleted after confirmation. The signature-date choice on resubmission is under development.
+6. A submitted request can be withdrawn and corrected; withdrawal discards the stored PDF and submission date. A submitted request can also be deleted after confirmation. On resubmission with automatic applicant-signature dating enabled, the user chooses whether to retain or update an existing applicant-signature date.
 
 Submitted requests can be grouped by billing office, submission date, or receipt date. Groups are initially collapsed, their order is selectable, and requests within them are ordered by submission date, newest first. The newly submitted request opens with its PDF preview; otherwise each request and its preview expand and collapse together. A request appears in each of its distinct receipt-date groups. Invalid receipt dates are grouped as unknown. Earlier submissions without a submission date can be assigned one once, after confirmation; it cannot subsequently be edited.
 
 ### Preferences and backup
 
-Settings can provide applicant details and other defaults. When a setting changes, the user chooses which open requests receive the change; submitted requests are not changed. Backup export includes settings and open and submitted requests, including stored PDFs; optional inclusion of signature graphics is under development.
+Settings can provide applicant details and other defaults. When a setting changes, the user chooses which open requests receive the change; submitted requests are not changed. Backup export includes settings and open and submitted requests, including stored PDFs; the user chooses whether to include signature graphics.
 
 Imports validate a versioned JSON format and stage changes before writing. Existing settings remain unless unreadable settings are explicitly replaced. A request conflicting by ID or billing office can be skipped or replaced; requests with different IDs can also be added separately. Adding or replacing is blocked when it would increase the number of open requests for an already occupied office, while existing duplicates remain intact. The user selects a match when multiple requests share the billing office; exact ID matches take priority. Two open requests can be merged, retaining existing fields and receipt IDs; submitted requests cannot be merged. Merged requests may temporarily exceed ten receipts, but PDF generation remains blocked until they are reduced. Storage snapshots detect intervening changes, and failed saves trigger rollback attempts with explicit failure reporting.
 
@@ -82,12 +82,12 @@ Backup format version 5 stores request status and the submitted PDF. Earlier bac
 
 Backup format version 6 includes submission dates. Version 5 submissions without a date migrate with an unknown date; older app versions cannot import version 6 backups.
 
-Backup format version 7 is under development for signature options, local graphics, placement, and applicant-signature dates. Earlier submitted requests without those options do not acquire a new applicant-signature date. Older app versions cannot import version 7 backups.
+Backup format version 7 includes signature options, local graphics, placement, and applicant-signature dates. Earlier submitted requests without those options do not acquire a new applicant-signature date. Older app versions cannot import version 7 backups.
 
 ## 6. Decisions and risks
 
 - **Local browser storage:** browser data can be removed or evicted. A local backup reduces recovery risk but does not guarantee retention.
-- **Signature:** the app uses a local copy rather than relying on continued access to the original JPG. A missing original does not invalidate the copy. If inclusion is enabled but the copy is missing or unreadable, warn before submission and allow the user to submit without it.
+- **Signature:** the app uses a local copy rather than relying on continued access to the original JPG or PNG. A missing original does not invalidate the copy. If inclusion is enabled but the copy is missing or unreadable, warn before submission and allow the user to submit without it.
 - **Print completion:** actual physical printing cannot be reliably verified by the PWA. The user controls printing and can change status separately.
 - **External file synchronization:** a local export can still be synchronized by the device or a configured service; warn rather than claim this is technically preventable.
 - **Public code:** test fixtures and logs must not contain real personal data or secrets. Do not introduce analytics or other data transfers that conflict with the privacy requirement.
