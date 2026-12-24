@@ -89,6 +89,30 @@ main > aside {
   max-width: 100%;
 }
 
+.office-dialog {
+  box-sizing: border-box;
+  max-width: min(28rem, calc(100vw - 2rem));
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.office-dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.office-dialog h2,
+.office-dialog p {
+  margin: 0;
+}
+
+.office-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .request-list p {
   margin: 0.5rem 0;
 }

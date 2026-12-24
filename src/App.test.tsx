@@ -17,6 +17,13 @@ vi.mock('./pdf', () => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: { configurable: true, value(this: HTMLDialogElement) { this.setAttribute('open', '') } },
+    close: { configurable: true, value(this: HTMLDialogElement) {
+      this.removeAttribute('open')
+      this.dispatchEvent(new Event('close'))
+    } },
+  })
   window.history.replaceState(null, '', window.location.pathname)
   localStorage.clear()
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
@@ -36,6 +43,8 @@ afterEach(() => {
   delete document.documentElement.dataset.appearance
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+  Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
+  Reflect.deleteProperty(HTMLDialogElement.prototype, 'close')
 })
 
 function navigate(page: 'Offene Anträge' | 'Eingereichte Anträge' | 'Einstellungen') {
@@ -1578,7 +1587,7 @@ test('offers an office already used by another open request', () => {
   expect(loadRequests().map((request) => request.billingOffice)).toEqual(['GH FLB', 'GH FLB'])
 })
 
-test('leaves an occupied default office empty for a new request while applying other defaults', () => {
+test('asks for a free office when the default is occupied and permits cancellation', () => {
   savePreferences({
     ...createDefaultPreferences(),
     applicantName: 'Erika Muster', email: 'erika@example.test', iban: '',
@@ -1589,21 +1598,55 @@ test('leaves an occupied default office empty for a new request while applying o
   expect((screen.getByLabelText('Abrechnungsstelle') as HTMLSelectElement).value).toBe('GH AA')
 
   fireEvent.click(screen.getByRole('button', { name: 'Neuen Antrag erstellen' }))
+  let dialog = screen.getByRole('dialog', { name: 'Abrechnungsstelle wählen' })
+  expect(loadRequests()).toHaveLength(1)
+  expect((within(dialog).getByRole('button', { name: 'Antrag erstellen' }) as HTMLButtonElement).disabled).toBe(true)
+  const choices = within(dialog).getByLabelText('Alternative Abrechnungsstelle') as HTMLSelectElement
+  expect(Array.from(choices.options).some((option) => option.value === 'GH AA')).toBe(false)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(loadRequests()).toHaveLength(1)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Neuen Antrag erstellen' }))
+  dialog = screen.getByRole('dialog', { name: 'Abrechnungsstelle wählen' })
+  fireEvent.change(within(dialog).getByLabelText('Alternative Abrechnungsstelle'), { target: { value: 'GH FLB' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Antrag erstellen' }))
   const office = screen.getByLabelText('Abrechnungsstelle') as HTMLSelectElement
   expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Erika Muster')
   expect((screen.getByLabelText('E-Mail-Adresse') as HTMLInputElement).value).toBe('erika@example.test')
   expect((screen.getByRole('checkbox', { name: 'Spende - Verzicht auf Erstattung' }) as HTMLInputElement).checked).toBe(true)
-  expect(office.value).toBe('')
+  expect(office.value).toBe('GH FLB')
   expect(Array.from(office.options).some((option) => option.value === 'GH AA')).toBe(true)
   expect(screen.queryByRole('status')).toBeNull()
 
-  expect((screen.getByRole('button', { name: 'Neuen Antrag erstellen' }) as HTMLButtonElement).disabled).toBe(true)
-  fireEvent.change(office, { target: { value: 'GH FLB' } })
   fireEvent.click(screen.getByRole('button', { name: 'GH AA' }))
   fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH DON' } })
   fireEvent.click(screen.getByRole('button', { name: 'Neuen Antrag erstellen' }))
   expect((screen.getByLabelText('Abrechnungsstelle') as HTMLSelectElement).value).toBe('GH AA')
   expect(screen.queryByRole('status')).toBeNull()
+})
+
+test.each(['GH AA', '', 'GH Zentrale'])(
+  'automatically assigns the only remaining office when the default is %s', (defaultOffice) => {
+    savePreferences({ ...createDefaultPreferences(), billingOffice: defaultOffice })
+    saveRequests(billingOffices.slice(0, -1).map((billingOffice) => ({ ...createOpenRequest(), billingOffice })))
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Neuen Antrag erstellen' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(loadRequests()).toHaveLength(billingOffices.length)
+    expect(loadRequests().at(-1)?.billingOffice).toBe('GH Zentrale')
+  },
+)
+
+test('cancels the office selection with Escape without creating a request', () => {
+  savePreferences({ ...createDefaultPreferences(), billingOffice: 'GH AA' })
+  saveRequests([{ ...createOpenRequest(), billingOffice: 'GH AA' }])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Neuen Antrag erstellen' }))
+  const dialog = screen.getByRole('dialog', { name: 'Abrechnungsstelle wählen' })
+  fireEvent.keyDown(within(dialog).getByLabelText('Alternative Abrechnungsstelle'), { key: 'Escape' })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(loadRequests()).toHaveLength(1)
 })
 
 test('blocks creating requests while an open request is unassigned or all offices are occupied', () => {

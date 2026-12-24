@@ -128,6 +128,9 @@ export default function App() {
     () => window.location.hash === '#einstellungen' || window.location.hash === '#konfiguration',
   )
   const [menuOpen, setMenuOpen] = useState(false)
+  const [pendingRequestPreferences, setPendingRequestPreferences] = useState<Preferences | null>(null)
+  const [selectedNewOffice, setSelectedNewOffice] = useState('')
+  const [officeSelectionError, setOfficeSelectionError] = useState('')
   const [applicantDetailsOpen, setApplicantDetailsOpen] = useState(initialPreferences.value.applicantDetailsInitiallyOpen)
   const [receiptsOpen, setReceiptsOpen] = useState(initialPreferences.value.receiptsInitiallyOpen)
   const [expandedReceiptId, setExpandedReceiptId] = useState<string | null>(null)
@@ -139,6 +142,7 @@ export default function App() {
   const [autoOpenOffice, setAutoOpenOffice] = useState<string | null>(null)
   const previewUrlsRef = useRef(previewUrls)
   const menuRef = useRef<HTMLDivElement>(null)
+  const officeDialogRef = useRef<HTMLDialogElement>(null)
   const previewFrameRef = useRef<HTMLIFrameElement>(null)
   const autoPrintRequest = useRef<string | null>(null)
   const previewRevisions = useRef<Record<string, number>>({})
@@ -180,8 +184,21 @@ export default function App() {
     return () => document.removeEventListener('pointerdown', closeOnOutsidePointer)
   }, [menuOpen])
 
+  useEffect(() => {
+    if (!pendingRequestPreferences) return
+    try {
+      if (!officeDialogRef.current) throw new Error('Der Auswahldialog ist nicht verfügbar.')
+      officeDialogRef.current.showModal()
+    } catch {
+      setPendingRequestPreferences(null)
+      setError('Der Auswahldialog konnte nicht geöffnet werden. Bitte versuche es erneut.')
+    }
+  }, [pendingRequestPreferences])
+
   const activeRequest = requests.find((request) => request.id === activeRequestId) ?? requests[0]!
   const openRequests = requests.filter((request) => request.status === 'open')
+  const availableOffices = billingOffices.filter((office) =>
+    !openRequests.some((request) => request.billingOffice === office))
   const createRequestReason = openRequests.some((request) => !request.billingOffice)
     ? 'Weise zuerst dem offenen Antrag ohne Abrechnungsstelle eine Abrechnungsstelle zu.'
     : billingOffices.every((office) => openRequests.some((request) => request.billingOffice === office))
@@ -261,17 +278,41 @@ export default function App() {
     return result.value
   }
 
+  const addRequestWithPreferences = (savedPreferences: Preferences, office?: string) => {
+    const request = createRequestWithPreferences(requests, savedPreferences)
+    if (office) request.billingOffice = office
+    setRequests((current) => [...current, request])
+    setActiveRequestId(request.id)
+    setRequestTab('open')
+    setExpandedReceiptId(null)
+  }
+
   const createRequest = () => {
     if (createRequestReason) {
       setError(createRequestReason)
       return
     }
     const savedPreferences = refreshPreferences()
-    const request = createRequestWithPreferences(requests, savedPreferences)
-    setRequests((current) => [...current, request])
-    setActiveRequestId(request.id)
-    setRequestTab('open')
-    setExpandedReceiptId(null)
+    if (availableOffices.length === 1) {
+      addRequestWithPreferences(savedPreferences, availableOffices[0])
+    } else if (savedPreferences.billingOffice
+      && !availableOffices.some((office) => office === savedPreferences.billingOffice)) {
+      setSelectedNewOffice('')
+      setOfficeSelectionError('')
+      setPendingRequestPreferences(savedPreferences)
+    } else {
+      addRequestWithPreferences(savedPreferences)
+    }
+  }
+
+  const confirmNewOffice = (event: FormEvent) => {
+    event.preventDefault()
+    if (!pendingRequestPreferences || !availableOffices.some((office) => office === selectedNewOffice)) {
+      setOfficeSelectionError('Bitte eine freie Abrechnungsstelle auswählen.')
+      return
+    }
+    addRequestWithPreferences(pendingRequestPreferences, selectedNewOffice)
+    officeDialogRef.current?.close()
   }
 
   const deleteRequest = (target: ReimbursementRequest) => {
@@ -936,6 +977,44 @@ export default function App() {
 
   return (
     <main>
+      {pendingRequestPreferences && (
+        <dialog ref={officeDialogRef} className="office-dialog" aria-labelledby="office-dialog-title"
+          onClose={() => {
+            setPendingRequestPreferences(null)
+            setSelectedNewOffice('')
+            setOfficeSelectionError('')
+          }}
+          onCancel={(event) => {
+            event.preventDefault()
+            event.currentTarget.close()
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault()
+              event.currentTarget.close()
+            }
+          }}>
+          <form onSubmit={confirmNewOffice}>
+            <h2 id="office-dialog-title">Abrechnungsstelle wählen</h2>
+            <p>Für die vorgegebene Abrechnungsstelle besteht bereits ein offener Antrag.</p>
+            <label>
+              Alternative Abrechnungsstelle
+              <select value={selectedNewOffice} autoFocus onChange={(event) => {
+                setSelectedNewOffice(event.target.value)
+                setOfficeSelectionError('')
+              }}>
+                <option value="">Bitte wählen</option>
+                {availableOffices.map((office) => <option key={office} value={office}>{office}</option>)}
+              </select>
+            </label>
+            {officeSelectionError && <p role="alert">{officeSelectionError}</p>}
+            <div className="office-dialog-actions">
+              <button type="submit" disabled={!selectedNewOffice}>Antrag erstellen</button>
+              <button type="button" onClick={() => officeDialogRef.current?.close()}>Abbrechen</button>
+            </div>
+          </form>
+        </dialog>
+      )}
       <header className="app-header">
         <h1>{configurationOpen ? 'Einstellungen' : requestTab === 'open' ? 'Offene Anträge' : 'Eingereichte Anträge'}</h1>
         <div className="app-menu" ref={menuRef}
