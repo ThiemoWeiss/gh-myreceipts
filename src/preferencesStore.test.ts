@@ -4,6 +4,7 @@ import {
   savePreferences,
   applyPreferencesToOpenRequests,
   createDefaultPreferences,
+  preferencesEqual,
 } from './preferencesStore'
 import { createOpenRequest } from './requestStore'
 import type { ReimbursementRequest } from './requestStore'
@@ -13,6 +14,53 @@ beforeEach(() => {
 })
 
 describe('preferences', () => {
+  test('compares signature settings by value regardless of property order', () => {
+    const signature = { png: 'iVBORw0KGgo=', offsetX: 2, offsetY: -1, scale: 100 }
+    const preferences = { ...createDefaultPreferences(), signature }
+    savePreferences(preferences)
+    expect(preferencesEqual(preferences, loadPreferences())).toBe(true)
+  })
+
+  test('defaults the submission date on and signature off, including for legacy settings', () => {
+    localStorage.setItem('gh-myreceipts.preferences.v1', '{}')
+    expect(loadPreferences()).toMatchObject({
+      automaticSignatureDate: true,
+      includeSignature: false,
+    })
+  })
+
+  test('applies date and signature options only to selected open requests', () => {
+    const first = createOpenRequest()
+    const second = createOpenRequest()
+    const submitted = { ...createOpenRequest(), status: 'submitted' as const }
+    const preferences = {
+      ...createDefaultPreferences(),
+      automaticSignatureDate: false,
+      includeSignature: true,
+    }
+
+    const updated = applyPreferencesToOpenRequests(
+      [first, second, submitted], [first.id, submitted.id], preferences,
+    )
+
+    expect(updated[0]).toMatchObject({ automaticSignatureDate: false, includeSignature: true })
+    expect(updated[1]).toEqual(second)
+    expect(updated[2]).toEqual(submitted)
+  })
+
+  test('keeps the previous signature on requests that do not adopt new preferences', () => {
+    const oldSignature = { jpeg: '/9j/2Q==', offsetX: 2, offsetY: -1, scale: 100 }
+    const newSignature = { jpeg: '/9j/AA==', offsetX: 3, offsetY: 4, scale: 80 }
+    const first = { ...createOpenRequest(), signature: oldSignature }
+    const second = { ...createOpenRequest(), signature: oldSignature }
+    const updated = applyPreferencesToOpenRequests([first, second], [first.id], {
+      ...createDefaultPreferences(), signature: newSignature,
+    })
+
+    expect(updated[0].signature).toEqual(newSignature)
+    expect(updated[1].signature).toEqual(oldSignature)
+  })
+
   test('reports invalid saved preferences without overwriting them', () => {
     localStorage.setItem('gh-myreceipts.preferences.v1', '{invalid')
     expect(() => loadPreferences()).toThrow()

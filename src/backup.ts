@@ -62,12 +62,14 @@ export function hasUnreadablePreferences(snapshot: BackupStorageSnapshot): boole
   }
 }
 
-export function serializeBackup(preferences: Preferences, requests: ReimbursementRequest[]): string {
+export function serializeBackup(
+  preferences: Preferences, requests: ReimbursementRequest[], includeSignature = false,
+): string {
   const serialized = JSON.stringify({
     format: 'gh-myreceipts-backup',
-    version: 6,
-    preferences,
-    requests,
+    version: 7,
+    preferences: includeSignature ? preferences : { ...preferences, signature: null },
+    requests: includeSignature ? requests : requests.map((request) => ({ ...request, signature: null })),
   }, null, 2)
   parseBackup(serialized)
   return serialized
@@ -85,7 +87,7 @@ export function parseBackup(serialized: string): Backup {
   }
   const backup = value as Record<string, unknown>
   if (backup.format !== 'gh-myreceipts-backup'
-    || (backup.version !== 1 && backup.version !== 2 && backup.version !== 3 && backup.version !== 4 && backup.version !== 5 && backup.version !== 6)) {
+    || (backup.version !== 1 && backup.version !== 2 && backup.version !== 3 && backup.version !== 4 && backup.version !== 5 && backup.version !== 6 && backup.version !== 7)) {
     throw new Error('Das Format oder die Version der Sicherungsdatei wird nicht unterstützt.')
   }
   if (Object.keys(backup).some((key) => !['format', 'version', 'preferences', 'requests'].includes(key))) {
@@ -99,7 +101,7 @@ export function parseBackup(serialized: string): Backup {
   if (requiredKeys.some((key) => !Object.hasOwn(backup.preferences!, key))) {
     throw new Error('Die Sicherungsdatei enthält unvollständige Vorgaben.')
   }
-  if ((backup.version === 2 || backup.version === 3 || backup.version === 4 || backup.version === 5 || backup.version === 6) && (
+  if ((backup.version === 2 || backup.version === 3 || backup.version === 4 || backup.version === 5 || backup.version === 6 || backup.version === 7) && (
     !Object.hasOwn(backup.preferences, 'automaticReceiptNumbering')
     || !Array.isArray(backup.requests)
     || backup.requests.some((request: unknown) =>
@@ -108,10 +110,10 @@ export function parseBackup(serialized: string): Backup {
   )) {
     throw new Error('Die Sicherungsdatei enthält unvollständige Einstellungen zur Belegnummerierung.')
   }
-  if ((backup.version === 3 || backup.version === 4 || backup.version === 5 || backup.version === 6) && !Object.hasOwn(backup.preferences, 'appearance')) {
+  if ((backup.version === 3 || backup.version === 4 || backup.version === 5 || backup.version === 6 || backup.version === 7) && !Object.hasOwn(backup.preferences, 'appearance')) {
     throw new Error('Die Sicherungsdatei enthält kein Erscheinungsbild.')
   }
-  if ((backup.version === 4 || backup.version === 5 || backup.version === 6) && (
+  if ((backup.version === 4 || backup.version === 5 || backup.version === 6 || backup.version === 7) && (
     !['dateFormat', 'applicantDetailsInitiallyOpen', 'receiptsInitiallyOpen']
       .every((key) => Object.hasOwn(backup.preferences!, key))
     || !Array.isArray(backup.requests)
@@ -120,15 +122,24 @@ export function parseBackup(serialized: string): Backup {
   )) {
     throw new Error('Die Sicherungsdatei enthält unvollständige Datums- oder Bereichseinstellungen.')
   }
-  if ((backup.version === 5 || backup.version === 6) && (!Array.isArray(backup.requests) || backup.requests.some((request: unknown) =>
+  if ((backup.version === 5 || backup.version === 6 || backup.version === 7) && (!Array.isArray(backup.requests) || backup.requests.some((request: unknown) =>
     !request || typeof request !== 'object' || !Object.hasOwn(request, 'submittedPdf')
   ))) {
     throw new Error('Die Sicherungsdatei enthält unvollständige Angaben zum eingereichten PDF.')
   }
-  if (backup.version === 6 && (!Array.isArray(backup.requests) || backup.requests.some((request: unknown) =>
+  if ((backup.version === 6 || backup.version === 7) && (!Array.isArray(backup.requests) || backup.requests.some((request: unknown) =>
     !request || typeof request !== 'object' || !Object.hasOwn(request, 'submittedDate')
   ))) {
     throw new Error('Die Sicherungsdatei enthält unvollständige Angaben zum Einreichungsdatum.')
+  }
+  if (backup.version === 7 && (
+    !['automaticSignatureDate', 'includeSignature', 'signature'].every((key) => Object.hasOwn(backup.preferences!, key))
+    || !Array.isArray(backup.requests)
+    || backup.requests.some((request: unknown) => !request || typeof request !== 'object'
+      || !['automaticSignatureDate', 'includeSignature', 'signature', 'signatureDate', 'signatureIncluded']
+        .every((key) => Object.hasOwn(request, key)))
+  )) {
+    throw new Error('Die Sicherungsdatei enthält unvollständige Unterschriftseinstellungen.')
   }
   try {
     return {

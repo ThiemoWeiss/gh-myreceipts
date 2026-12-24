@@ -1,5 +1,5 @@
-import { billingOffices } from './requestStore'
-import type { ReimbursementRequest } from './requestStore'
+import { billingOffices, parseSignature, signatureDataUrl } from './requestStore'
+import type { ReimbursementRequest, Signature } from './requestStore'
 import { formatDate, isDateFormat } from './dateFormat'
 import type { DateFormat } from './dateFormat'
 
@@ -12,6 +12,9 @@ export type Preferences = {
   donationWaiver: boolean
   billingOffice: string
   automaticReceiptNumbering: boolean
+  automaticSignatureDate: boolean
+  includeSignature: boolean
+  signature: Signature | null
   appearance: Appearance
   dateFormat: DateFormat
   applicantDetailsInitiallyOpen: boolean
@@ -50,6 +53,10 @@ export function parsePreferences(parsed: unknown): Preferences {
     && typeof values.automaticReceiptNumbering !== 'boolean') {
     throw new Error('Invalid preferences')
   }
+  if ((values.automaticSignatureDate !== undefined && typeof values.automaticSignatureDate !== 'boolean')
+    || (values.includeSignature !== undefined && typeof values.includeSignature !== 'boolean')) {
+    throw new Error('Invalid preferences')
+  }
   if (values.appearance !== undefined
     && values.appearance !== 'system' && values.appearance !== 'light' && values.appearance !== 'dark') {
     throw new Error('Invalid preferences')
@@ -71,6 +78,9 @@ export function parsePreferences(parsed: unknown): Preferences {
     donationWaiver: typeof values.donationWaiver === 'boolean' ? values.donationWaiver : defaults.donationWaiver,
     automaticReceiptNumbering: typeof values.automaticReceiptNumbering === 'boolean'
       ? values.automaticReceiptNumbering : defaults.automaticReceiptNumbering,
+    automaticSignatureDate: values.automaticSignatureDate ?? defaults.automaticSignatureDate,
+    includeSignature: values.includeSignature ?? defaults.includeSignature,
+    signature: parseSignature(values.signature),
     appearance: values.appearance ?? defaults.appearance,
     dateFormat: isDateFormat(values.dateFormat) ? values.dateFormat : defaults.dateFormat,
     applicantDetailsInitiallyOpen: values.applicantDetailsInitiallyOpen ?? defaults.applicantDetailsInitiallyOpen,
@@ -85,6 +95,9 @@ export function createDefaultPreferences(): Preferences {
     iban: '',
     donationWaiver: false,
     automaticReceiptNumbering: true,
+    automaticSignatureDate: true,
+    includeSignature: false,
+    signature: null,
     appearance: 'system',
     dateFormat: 'german',
     applicantDetailsInitiallyOpen: true,
@@ -100,6 +113,14 @@ export function preferencesEqual(left: Preferences, right: Preferences): boolean
     && left.donationWaiver === right.donationWaiver
     && left.billingOffice === right.billingOffice
     && left.automaticReceiptNumbering === right.automaticReceiptNumbering
+    && left.automaticSignatureDate === right.automaticSignatureDate
+    && left.includeSignature === right.includeSignature
+    && (left.signature === null || right.signature === null
+      ? left.signature === right.signature
+      : left.signature.offsetX === right.signature.offsetX
+        && left.signature.offsetY === right.signature.offsetY
+        && left.signature.scale === right.signature.scale
+        && signatureDataUrl(left.signature) === signatureDataUrl(right.signature))
     && left.appearance === right.appearance
     && left.dateFormat === right.dateFormat
     && left.applicantDetailsInitiallyOpen === right.applicantDetailsInitiallyOpen
@@ -136,6 +157,9 @@ export function applyPreferencesToOpenRequests(
       iban: preferences.iban,
       donationWaiver: preferences.donationWaiver,
       automaticReceiptNumbering: preferences.automaticReceiptNumbering,
+      automaticSignatureDate: preferences.automaticSignatureDate,
+      includeSignature: preferences.includeSignature,
+      signature: preferences.signature,
       dateFormat: preferences.dateFormat,
       receipts: request.receipts.map((receipt) => ({
         ...receipt, date: formatDate(receipt.date, preferences.dateFormat),

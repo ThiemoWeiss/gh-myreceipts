@@ -68,7 +68,7 @@ Status preferences: applicant defaults and selected-open-request adoption are im
 - Automatic receipt numbering is a default for new requests and can be adopted by individually selected open requests.
 - Provide defaults for donation waiver, applicant name, email, IBAN, and exactly one billing office.
 - The form lists these billing offices: GH AA, GH DON, GH FLB, GH GD, GH NÖ, GH SHA, GH WÜ, and GH Zentrale.
-- Provide settings for automatic receipt numbering, automatic applicant-signature date on submission, currency symbol, and use of a locally copied JPG signature.
+- Provide settings for automatic receipt numbering, automatic applicant-signature date on submission, currency symbol, and use of a locally copied JPG or PNG signature.
 - Offer `YYYY-mm-dd` and `dd.mm.YYYY` for date input and display, previewed using the current date; default to `dd.mm.YYYY`.
 - Store the date format per request; apply the default to new requests and selected open requests. Convert valid dates without changing their meaning, retain unclear text with a non-blocking warning, and use the request format in the PDF.
 - Use `€` as the default currency symbol. Initially support one currency; the symbol is for display.
@@ -77,7 +77,7 @@ Status preferences: applicant defaults and selected-open-request adoption are im
 
 ### 4. Submission and correction
 
-Status: submission, locally retained PDFs, withdrawal, and deletion are implemented and manually verified, including a physical print check. The user reports satisfactory Firefox testing on a Samsung Galaxy S23 for version 0.8.0; remaining device and browser coverage remains open. Signature and signature-date behavior follow later.
+Status: submission, locally retained PDFs, withdrawal, deletion, and date and signature support are implemented. The user confirmed successful physical print checks for JPG and PNG signatures; the test device and browser were not specified. The user also reports satisfactory Firefox testing on a Samsung Galaxy S23 for earlier functionality; remaining device and browser coverage remains open.
 
 - Validate name, billing office, and at least one receipt. Require IBAN for reimbursement.
 - Add the donation-waiver option, which does not require IBAN.
@@ -90,14 +90,14 @@ Status: submission, locally retained PDFs, withdrawal, and deletion are implemen
 
 ### 5. Backup and platform verification
 
-Status: local JSON export and import for requests, submitted PDFs, and preferences are implemented for automated verification; verification of the updated flow remains pending. Signature backup follows signature support.
+Status: local JSON export and import for requests, submitted PDFs, preferences, and optional signature graphics are implemented for automated verification; manual verification of the updated backup flow remains pending.
 
-- Provide local export and import for settings and requests. At export, let the user choose whether to include the locally stored signature once signature support exists, and warn about the risks.
+- Provide local export and import for settings and requests. At export, let the user choose whether to include locally stored signature graphics and warn about the risks.
 - Ask whether each conflicting imported request is current; let the user skip it, replace the existing request, or merge receipts. Keep existing request fields and matching receipt IDs when merging. Do not write staged imports until all conflicts are resolved.
 - Preserve existing duplicate open offices, but do not add more through backup import. Submitted requests do not occupy an open-request office.
 - With explicit confirmation, allow unreadable stored requests or preferences to be replaced from a backup. Check for storage changes during import and report save or rollback failures.
 - Verify the supported Android experience using available devices and browsers.
-- Test iPhone and iPad when devices become available; until then, document those platforms as untested.
+- The user reports a short iPhone SE test on iOS 27.2.1 without relevant deviations. Complete iPhone and iPad device verification remains open.
 - Assess offline behavior and add support where feasible without presenting it as a version 1 requirement.
 
 The milestones are a proposed ordering, not a commitment to implement each as one pull request. Keep feature branches and PRs small enough for meaningful review.
@@ -110,7 +110,7 @@ The milestones are a proposed ordering, not a commitment to implement each as on
 ## Questions to resolve before the affected work
 
 - **PDF library:** pdf-lib is selected for the first vertical slice. It supports loading and modifying the supplied one-page PDF, browser-based output, MIT licensing, maintenance, and automated verification. jsPDF can create PDF documents but requires additional template-overlay integration for this workflow.
-- **Minimum browser versions:** test Chrome and Firefox on Android 17 first. iPhone and iPad remain untested until practical device testing is available; no Apple tester is assigned yet.
+- **Minimum browser versions:** test Chrome and Firefox on Android 17 first. The user reports a short iPhone SE test; broader iPhone and iPad testing and supported versions remain open.
 - **Backup import:** existing settings take precedence. For each request-ID or billing-office conflict, the user decides whether to skip or replace; requests with distinct IDs can also be added separately unless this would add another open request for an already occupied office. Select among multiple billing-office matches; exact ID matches take precedence. Only open requests can be merged, retaining existing request fields and receipt IDs.
 - **Receipt numbering:** warn for duplicate receipt numbers but allow submission. A deleted receipt does not trigger automatic renumbering; renumbering is a separate manual action.
 - **Numbering details:** automatic numbering defaults to on for existing and new requests. A new receipt uses one more than the highest existing positive integer; non-integer numbers are ignored. Duplicate comparison trims outer whitespace but otherwise compares exact text. Confirm before renumbering all receipts in an open request.

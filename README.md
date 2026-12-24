@@ -53,6 +53,12 @@ Neue Anträge erhalten die gespeicherten Vorgaben automatisch. Nach der Übernah
 
 Die automatische Belegnummerierung lässt sich dort für neue Anträge ein- oder ausschalten. Für vorhandene Anträge gilt die Änderung erst, wenn du sie auswählst und „Vorgaben übernehmen“ betätigst; dabei werden auch die übrigen Vorgaben übernommen. Bei ausgeschalteter Automatik bleibt die Nummer neuer Belege zunächst leer.
 
+Datum und Unterschrift lassen sich unabhängig voneinander für neue Anträge einstellen. Das automatische Unterschriftsdatum ist zunächst eingeschaltet, die Unterschrift ausgeschaltet. Wähle eine JPG- oder PNG-Datei; die App speichert eine lokal aufbereitete Kopie. Vorhandene PNG-Transparenz bleibt erhalten; ein weißer PNG-Hintergrund wird nicht automatisch entfernt. Bei JPGs lässt eine Überblendung den Formularhintergrund durchscheinen; bei farbigem oder ungleichmäßigem Hintergrund kann das Ergebnis abweichen. Richte die Grafik im Formularausschnitt durch Verschieben oder mit den Versatzfeldern in Millimetern aus und ändere die Größe per Regler oder Prozentwert. Eine neue Grafik übernimmt zunächst die bisherigen Werte. Prüfe die Platzierung und das Aussehen in der PDF-Vorschau.
+
+Übernimm Änderungen bei Bedarf für ausgewählte offene Anträge. Andere offene Anträge behalten ihre bisherige Grafik und ihre Einstellungen; eingereichte PDFs bleiben unverändert. Das Entfernen der Vorgabe entfernt keine Kopien aus Anträgen oder gespeicherten PDFs. Bei fehlender oder nicht lesbarer Grafik fragt die App vor dem Einreichen, ob du ohne Unterschrift fortfahren möchtest.
+
+Ist das automatische Datum eingeschaltet, zeigt die Vorschau das bisherige Unterschriftsdatum oder das aktuelle Datum. Beim erneuten Einreichen eines zurückgezogenen Antrags kannst du das bisherige Datum beibehalten oder aktualisieren.
+
 Wenn gespeicherte Vorgaben nicht gelesen oder Änderungen nicht gespeichert werden können, erscheint eine Warnung und die Bearbeitung der Vorgaben wird gesperrt. Ungültige gespeicherte Vorgaben werden nicht überschrieben.
 
 ### Datensicherung
@@ -65,9 +71,11 @@ Enthält ein zusammengeführter Antrag mehr als zehn Belege, entferne überzähl
 
 Kann die App lokale Anträge oder Vorgaben nicht lesen, bleiben die ursprünglichen Daten erhalten. Beim Import kannst du ausdrücklich entscheiden, ob sie durch die Sicherung ersetzt werden sollen. Falls Änderungen nicht gespeichert werden können, warnt die App; du kannst die aktuellen Anträge exportieren. Der Import ist bis zum erfolgreichen Speichern gesperrt. Bearbeite Daten während eines Imports nicht in anderen Tabs.
 
-Eine Unterschrift wird noch nicht unterstützt und ist deshalb nicht Bestandteil der Sicherung. iPhone und iPad sind bisher nicht auf Geräten getestet.
+Du kannst beim Export wählen, ob lokale Unterschriftsgrafiken in der Sicherung enthalten sein sollen. **Gespeicherte eingereichte PDFs können unabhängig von dieser Auswahl eine Unterschrift enthalten.** Ohne Grafiken importierte Anträge behalten ihre Unterschriftseinstellung, aber nicht die Grafik; vor dem Einreichen ohne verfügbare Grafik erscheint eine Warnung. Vorhandene Vorgaben bleiben beim Import unverändert; importierte Anträge behalten enthaltene Grafiken.
 
-Sicherungen aus Version 0.4.0 bis 0.7.0 bleiben importierbar; ihre Anträge sind offen. Fehlen die neuen Einstellungen, gelten zunächst das Datumsformat `TT.MM.JJJJ` und aufgeklappte Bereiche. Fehlt das Erscheinungsbild, gilt die Systemeinstellung; bei Sicherungen aus Version 0.4.0 ist auch die automatische Belegnummerierung zunächst aktiviert. Neue Sicherungen können von älteren App-Versionen nicht importiert werden.
+Ein kurzer Test auf einem iPhone SE mit iOS 27.2.1 zeigte laut Benutzer keine relevanten Abweichungen. Eine umfassende Prüfung auf iPhone und iPad steht noch aus.
+
+Sicherungen aus früheren unterstützten Versionen bleiben importierbar. Fehlen die neuen Einstellungen, gelten zunächst das Datumsformat `TT.MM.JJJJ` und aufgeklappte Bereiche. Fehlt das Erscheinungsbild, gilt die Systemeinstellung; bei Sicherungen aus Version 0.4.0 ist auch die automatische Belegnummerierung zunächst aktiviert. Für frühere eingereichte Anträge wird kein nachträgliches Unterschriftsdatum angenommen. Neue Sicherungen können von älteren App-Versionen nicht importiert werden.
 
 
 ## Development
