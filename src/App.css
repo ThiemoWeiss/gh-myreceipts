@@ -64,6 +64,7 @@ main {
 
 .app-header h1 {
   min-width: 0;
+  font-size: 1.15rem;
 }
 
 main > aside {
@@ -74,7 +75,6 @@ main > aside {
   margin-bottom: 1.5rem;
 }
 
-.request-tabs,
 .request-list {
   display: flex;
   flex-wrap: wrap;
@@ -82,23 +82,45 @@ main > aside {
   width: 100%;
 }
 
-.request-tabs {
-  gap: 0;
-  border-bottom: 1px solid var(--border);
+.open-request-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+  max-width: 100%;
 }
 
-.request-tabs button {
-  border: 1px solid transparent;
-  border-bottom: 0;
-  border-radius: 0.5rem 0.5rem 0 0;
-  background: transparent;
+.office-dialog {
+  box-sizing: border-box;
+  max-width: min(28rem, calc(100vw - 2rem));
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
   color: var(--text);
 }
 
-.request-tabs button[aria-selected="true"] {
-  border-color: var(--active-border);
-  background: var(--active-background);
-  font-weight: 600;
+.office-dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.office-dialog h2,
+.office-dialog p {
+  margin: 0;
+}
+
+.office-dialog-content {
+  display: grid;
+  gap: 1rem;
+}
+
+.office-dialog-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.office-dialog-options button,
+.office-dialog-content > button {
+  min-height: 2.75rem;
 }
 
 .request-list p {
@@ -288,7 +310,8 @@ form {
   text-align: right;
 }
 
-.delete-receipt {
+.delete-receipt,
+.pdf-button {
   display: grid;
   place-items: center;
   min-width: 2.75rem;
@@ -345,12 +368,40 @@ a:focus-visible {
   outline-offset: 2px;
 }
 
-.settings-button {
+.menu-button {
   display: grid;
   place-items: center;
   min-width: 2.75rem;
   min-height: 2.75rem;
   padding: 0.5rem;
+}
+
+.app-menu {
+  position: relative;
+}
+
+.app-menu nav {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  display: grid;
+  min-width: 13rem;
+  padding: 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 15%);
+}
+
+.app-menu nav button {
+  justify-self: stretch;
+  min-height: 2.75rem;
+  text-align: left;
+}
+
+.app-menu nav button[aria-current="page"] {
+  background: var(--active-background);
+  font-weight: 600;
 }
 
 button {

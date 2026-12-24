@@ -5,6 +5,7 @@ import { BackupSection } from './BackupSection'
 import { SignatureSettings } from './SignatureSettings'
 import { SubmittedRequestList } from './SubmittedRequestList'
 import { currentDateExample, formatDate, formatDateInput, isDateFormat, isValidDate } from './dateFormat'
+import { displayIban, formatIbanInput, isValidIban } from './iban'
 import type { DateFormat } from './dateFormat'
 import type { ReimbursementData } from './pdf'
 import {
@@ -33,6 +34,15 @@ import {
 import type { Preferences } from './preferencesStore'
 import './App.css'
 
+function PdfIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 28" width="30" height="35" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round">
+      <path d="M4 1.5h11l5 5V26.5H4z M15 1.5v5h5" />
+      <text x="12" y="19.5" textAnchor="middle" fill="currentColor" stroke="none" fontFamily="Arial, sans-serif" fontSize="6.5" fontWeight="bold">PDF</text>
+    </svg>
+  )
+}
+
 function hasReceiptFields(receipt: Receipt): boolean {
   return Boolean(receipt.number.trim() && receipt.date.trim()
     && receipt.description.trim() && receipt.amount.trim())
@@ -51,6 +61,17 @@ function readDateInput(event: ChangeEvent<HTMLInputElement>, previous: string, f
   const formatted = formatDateInput(
     input.value, previous, format, input.selectionStart ?? input.value.length, inputType,
   )
+  input.value = formatted.value
+  input.setSelectionRange(formatted.cursor, formatted.cursor)
+  return formatted.value
+}
+
+function readIbanInput(event: ChangeEvent<HTMLInputElement>, previous: string): string {
+  const input = event.target
+  const nativeEvent = event.nativeEvent
+  const inputType = 'inputType' in nativeEvent && typeof nativeEvent.inputType === 'string'
+    ? nativeEvent.inputType : ''
+  const formatted = formatIbanInput(input.value, previous, input.selectionStart ?? input.value.length, inputType)
   input.value = formatted.value
   input.setSelectionRange(formatted.cursor, formatted.cursor)
   return formatted.value
@@ -115,6 +136,9 @@ export default function App() {
   const [configurationOpen, setConfigurationOpen] = useState(
     () => window.location.hash === '#einstellungen' || window.location.hash === '#konfiguration',
   )
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [pendingRequestPreferences, setPendingRequestPreferences] = useState<Preferences | null>(null)
+  const [officeSelectionError, setOfficeSelectionError] = useState('')
   const [applicantDetailsOpen, setApplicantDetailsOpen] = useState(initialPreferences.value.applicantDetailsInitiallyOpen)
   const [receiptsOpen, setReceiptsOpen] = useState(initialPreferences.value.receiptsInitiallyOpen)
   const [expandedReceiptId, setExpandedReceiptId] = useState<string | null>(null)
@@ -125,6 +149,8 @@ export default function App() {
   const [expandedOccurrence, setExpandedOccurrence] = useState<string | null>(null)
   const [autoOpenOffice, setAutoOpenOffice] = useState<string | null>(null)
   const previewUrlsRef = useRef(previewUrls)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const officeDialogRef = useRef<HTMLDialogElement>(null)
   const previewFrameRef = useRef<HTMLIFrameElement>(null)
   const autoPrintRequest = useRef<string | null>(null)
   const previewRevisions = useRef<Record<string, number>>({})
@@ -157,8 +183,30 @@ export default function App() {
     document.documentElement.dataset.appearance = preferences.appearance
   }, [preferences.appearance])
 
+  useEffect(() => {
+    if (!menuOpen) return
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) setMenuOpen(false)
+    }
+    document.addEventListener('pointerdown', closeOnOutsidePointer)
+    return () => document.removeEventListener('pointerdown', closeOnOutsidePointer)
+  }, [menuOpen])
+
+  useEffect(() => {
+    if (!pendingRequestPreferences) return
+    try {
+      if (!officeDialogRef.current) throw new Error('Der Auswahldialog ist nicht verfügbar.')
+      officeDialogRef.current.showModal()
+    } catch {
+      setPendingRequestPreferences(null)
+      setError('Der Auswahldialog konnte nicht geöffnet werden. Bitte versuche es erneut.')
+    }
+  }, [pendingRequestPreferences])
+
   const activeRequest = requests.find((request) => request.id === activeRequestId) ?? requests[0]!
   const openRequests = requests.filter((request) => request.status === 'open')
+  const availableOffices = billingOffices.filter((office) =>
+    !openRequests.some((request) => request.billingOffice === office))
   const createRequestReason = openRequests.some((request) => !request.billingOffice)
     ? 'Weise zuerst dem offenen Antrag ohne Abrechnungsstelle eine Abrechnungsstelle zu.'
     : billingOffices.every((office) => openRequests.some((request) => request.billingOffice === office))
@@ -238,22 +286,46 @@ export default function App() {
     return result.value
   }
 
-  const createRequest = () => {
-    if (createRequestReason) {
-      setError(createRequestReason)
-      return
-    }
-    const savedPreferences = refreshPreferences()
+  const addRequestWithPreferences = (savedPreferences: Preferences, office?: string) => {
     const request = createRequestWithPreferences(requests, savedPreferences)
+    if (office) request.billingOffice = office
     setRequests((current) => [...current, request])
     setActiveRequestId(request.id)
     setRequestTab('open')
     setExpandedReceiptId(null)
   }
 
+  const createRequest = () => {
+    if (createRequestReason) {
+      setError(createRequestReason)
+      return
+    }
+    const savedPreferences = refreshPreferences()
+    if (availableOffices.length === 1) {
+      addRequestWithPreferences(savedPreferences, availableOffices[0])
+    } else if (savedPreferences.billingOffice
+      && !availableOffices.some((office) => office === savedPreferences.billingOffice)) {
+      setOfficeSelectionError('')
+      setPendingRequestPreferences(savedPreferences)
+    } else {
+      addRequestWithPreferences(savedPreferences)
+    }
+  }
+
+  const chooseNewOffice = (office: string) => {
+    if (!pendingRequestPreferences || !availableOffices.some((available) => available === office)) {
+      setOfficeSelectionError('Bitte eine freie Abrechnungsstelle auswählen.')
+      return
+    }
+    addRequestWithPreferences(pendingRequestPreferences, office)
+    officeDialogRef.current?.close()
+  }
+
   const deleteRequest = (target: ReimbursementRequest) => {
-    if (target.status === 'submitted'
-      && !window.confirm('Den eingereichten Antrag und sein gespeichertes PDF endgültig löschen?')) return
+    const message = target.status === 'submitted'
+      ? 'Den eingereichten Antrag und sein gespeichertes PDF endgültig löschen?'
+      : 'Diesen offenen Antrag und seine Belege endgültig löschen?'
+    if (!window.confirm(message)) return
     invalidatePreview(target.id)
     if (target.id === activeRequest.id) {
       setExpandedReceiptId(null)
@@ -391,7 +463,7 @@ export default function App() {
     })
   }
 
-  const validateRequest = (): boolean => {
+  const validateRequest = (checkIban = false): boolean => {
     setError('')
 
     if (activeRequest.receipts.length > 10) {
@@ -422,6 +494,10 @@ export default function App() {
       setError('Bei Erstattung ist die IBAN erforderlich.')
       return false
     }
+    if (checkIban && activeRequest.iban.trim() && !isValidIban(activeRequest.iban)) {
+      setError('Bitte eine gültige IBAN mit 22 Zeichen und gültiger Prüfziffer eingeben.')
+      return false
+    }
     return true
   }
 
@@ -433,7 +509,7 @@ export default function App() {
     const pdfData: ReimbursementData = {
       applicantName: request.applicantName,
       email: request.email,
-      iban: request.iban,
+      iban: displayIban(request.iban),
       donationWaiver: request.donationWaiver,
       billingOffice: request.billingOffice,
       signatureDate: request.automaticSignatureDate
@@ -482,7 +558,7 @@ export default function App() {
 
   const submitRequest = async () => {
     if (submissionBusy || (activeRequest.status === 'submitted' && activeRequest.submittedPdf)
-      || (activeRequest.status === 'open' && !validateRequest())) return
+      || (activeRequest.status === 'open' && !validateRequest(true))) return
     setError('')
     let withoutSignature = false
     if (activeRequest.includeSignature) {
@@ -620,15 +696,6 @@ export default function App() {
     }
   }
 
-  const settingsButton = (
-    <button type="button" className="settings-button" onClick={openConfiguration} disabled={submissionBusy} aria-label="Einstellungen" title="Einstellungen">
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="12" cy="12" r="3" />
-        <path d="M10 2h4l.4 2.1 1.7.7 1.8-1.2 2.8 2.8-1.2 1.8.7 1.7 2.1.4v4l-2.1.4-.7 1.7 1.2 1.8-2.8 2.8-1.8-1.2-1.7.7-.4 2.1h-4l-.4-2.1-1.7-.7-1.8 1.2-2.8-2.8 1.2-1.8-.7-1.7L2 14v-4l2.1-.4.7-1.7-1.2-1.8 2.8-2.8 1.8 1.2 1.7-.7z" />
-      </svg>
-    </button>
-  )
-
   const pdfPreview = previewUrl && (
     <section className="pdf-preview">
       <h2>PDF-Vorschau</h2>
@@ -653,9 +720,6 @@ export default function App() {
   const requestDetails = (
       <>
       <form onSubmit={submit} noValidate>
-        <p>Status: {activeRequest.status === 'open' ? 'Offen' : 'Eingereicht'}</p>
-        <p>Unterschriftsdatum: {activeRequest.automaticSignatureDate ? 'automatisch' : 'aus'}
-          {' · '}Unterschrift (Einstellung): {activeRequest.includeSignature ? 'ein' : 'aus'}</p>
         {activeRequest.status === 'submitted' && activeRequest.signatureIncluded !== null && (
           <p>Eingereichtes PDF: {activeRequest.signatureIncluded ? 'mit' : 'ohne'} Unterschrift</p>
         )}
@@ -745,9 +809,11 @@ export default function App() {
         <label>
           IBAN
           <input
-            value={activeRequest.iban}
+            value={displayIban(activeRequest.iban)}
             disabled={activeRequest.status === 'submitted' || submissionBusy}
-            onChange={(event) => updateActiveRequestField('iban', event.target.value)}
+            onChange={(event) => updateActiveRequestField('iban', readIbanInput(event, displayIban(activeRequest.iban)))}
+            autoCapitalize="characters"
+            autoComplete="off"
             required={!activeRequest.donationWaiver}
           />
         </label>
@@ -888,7 +954,9 @@ export default function App() {
 
         {activeRequest.status === 'open' ? (
           <>
-            <button type="submit" disabled={submissionBusy}>PDF erzeugen</button>
+            <button type="submit" className="pdf-button" aria-label="PDF erzeugen" title="PDF erzeugen" disabled={submissionBusy}>
+              <PdfIcon />
+            </button>
             {!hasValidReceipt && <p id="submit-receipt-hint">Für das Einreichen ist mindestens ein vollständiger Beleg mit gültigem Betrag erforderlich.</p>}
             <button type="button" onClick={submitRequest} disabled={submissionBusy || !hasValidReceipt}
               aria-describedby={!hasValidReceipt ? 'submit-receipt-hint' : undefined}>Einreichen</button>
@@ -897,14 +965,14 @@ export default function App() {
           <>
             <button type="button" onClick={withdrawRequest} disabled={submissionBusy}>Antrag zurückziehen</button>
             {activeRequest.submittedPdf ? (
-              <button type="button" onClick={() => {
+              <button type="button" className="pdf-button" aria-label="Eingereichtes PDF anzeigen" title="Eingereichtes PDF anzeigen" onClick={() => {
                 if (!activeRequest.submittedPdf) {
                   setError('Das eingereichte PDF ist nicht verfügbar.')
                   return
                 }
                 const bytes = Uint8Array.from(atob(activeRequest.submittedPdf), (character) => character.charCodeAt(0))
                 showPdf(activeRequest.id, bytes, false)
-              }} disabled={submissionBusy}>Eingereichtes PDF anzeigen</button>
+              }} disabled={submissionBusy}><PdfIcon /></button>
             ) : (
               <button type="button" onClick={submitRequest} disabled={submissionBusy}>PDF erneut erzeugen und drucken</button>
             )}
@@ -917,9 +985,76 @@ export default function App() {
 
   return (
     <main>
+      {pendingRequestPreferences && (
+        <dialog ref={officeDialogRef} className="office-dialog" aria-labelledby="office-dialog-title"
+          onClose={() => {
+            setPendingRequestPreferences(null)
+            setOfficeSelectionError('')
+          }}
+          onCancel={(event) => {
+            event.preventDefault()
+            event.currentTarget.close()
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault()
+              event.currentTarget.close()
+            }
+          }}>
+          <div className="office-dialog-content">
+            <h2 id="office-dialog-title">Abrechnungsstelle wählen</h2>
+            <p>Für die vorgegebene Abrechnungsstelle besteht bereits ein offener Antrag.</p>
+            <div className="office-dialog-options">
+              {availableOffices.map((office, index) => (
+                <button type="button" key={office} autoFocus={index === 0} onClick={() => chooseNewOffice(office)}>
+                  {office}
+                </button>
+              ))}
+            </div>
+            {officeSelectionError && <p role="alert">{officeSelectionError}</p>}
+            <button type="button" onClick={() => officeDialogRef.current?.close()}>Abbrechen</button>
+          </div>
+        </dialog>
+      )}
       <header className="app-header">
-        <h1>GH MyReceipts</h1>
-        {!configurationOpen && settingsButton}
+        <h1>{configurationOpen ? 'Einstellungen' : requestTab === 'open' ? 'Offene Anträge' : 'Eingereichte Anträge'}</h1>
+        <div className="app-menu" ref={menuRef}
+          onBlur={(event) => {
+            if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && menuOpen) {
+              setMenuOpen(false)
+              document.getElementById('menu-button')?.focus()
+            }
+          }}>
+          <button type="button" id="menu-button" className="menu-button" aria-label="Menü"
+            aria-expanded={menuOpen} aria-controls={menuOpen ? 'app-navigation' : undefined} disabled={submissionBusy || backupActive}
+            onClick={() => setMenuOpen(!menuOpen)}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M3 6h18M3 12h18M3 18h18" />
+            </svg>
+          </button>
+          {menuOpen && <nav id="app-navigation" aria-label="Hauptmenü">
+            {(['open', 'submitted'] as const).map((tab) => (
+              <button type="button" key={tab} aria-current={!configurationOpen && requestTab === tab ? 'page' : undefined}
+                onClick={() => {
+                  if (configurationOpen) closeConfiguration()
+                  selectRequestTab(tab)
+                  setMenuOpen(false)
+                }}>
+                {tab === 'open' ? 'Offene Anträge' : 'Eingereichte Anträge'}
+              </button>
+            ))}
+            <button type="button" aria-current={configurationOpen ? 'page' : undefined} onClick={() => {
+              if (!configurationOpen) openConfiguration()
+              setMenuOpen(false)
+            }}>Einstellungen</button>
+            <button type="button" disabled>Kontakt</button>
+            <button type="button" disabled>Impressum</button>
+            <button type="button" disabled>Über</button>
+          </nav>}
+        </div>
       </header>
       {preferencesError && <p role="alert">{preferencesError}</p>}
       {requestsError && <p role="alert">{requestsError}</p>}
@@ -935,7 +1070,6 @@ export default function App() {
           <button type="button" onClick={closeConfiguration} disabled={backupActive}>
             <span aria-hidden="true">← </span>Zurück zum Antrag
           </button>
-          <h2>Einstellungen</h2>
           <label>
             Erscheinungsbild
             <select
@@ -1009,8 +1143,10 @@ export default function App() {
           <label>
             Vorgabe IBAN
             <input
-              value={preferences.iban}
-              onChange={(event) => updatePreferences({ iban: event.target.value })}
+              value={displayIban(preferences.iban)}
+              onChange={(event) => updatePreferences({ iban: readIbanInput(event, displayIban(preferences.iban)) })}
+              autoCapitalize="characters"
+              autoComplete="off"
             />
           </label>
           <label className="donation-waiver-option">
@@ -1091,32 +1227,7 @@ export default function App() {
       ) : requestsError ? null : (
       <>
       <aside>
-        <div className="request-tabs" role="tablist" aria-label="Anträge">
-          {(['open', 'submitted'] as const).map((tab) => (
-            <button
-              key={tab}
-              id={`request-tab-${tab}`}
-              type="button"
-              role="tab"
-              aria-selected={requestTab === tab}
-              aria-controls="request-tab-panel"
-              tabIndex={requestTab === tab ? 0 : -1}
-              disabled={submissionBusy}
-              onClick={() => selectRequestTab(tab)}
-              onKeyDown={(event) => {
-                if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
-                event.preventDefault()
-                const next = event.key === 'Home' ? 'open' : event.key === 'End' ? 'submitted'
-                  : tab === 'open' ? 'submitted' : 'open'
-                selectRequestTab(next)
-                document.getElementById(`request-tab-${next}`)?.focus()
-              }}
-            >
-              {tab === 'open' ? 'Offene Anträge' : 'Eingereichte Anträge'}
-            </button>
-          ))}
-        </div>
-        <div className="request-list" id="request-tab-panel" role="tabpanel" aria-labelledby={`request-tab-${requestTab}`}>
+        <div className="request-list">
         {requests.filter((request) => request.status === requestTab).length === 0 && (
           <p>Keine {requestTab === 'open' ? 'offenen' : 'eingereichten'} Anträge vorhanden.</p>
         )}
@@ -1136,10 +1247,14 @@ export default function App() {
               setError('')
             }} />
         )}
-        {requestTab === 'open' && requests.filter((request) => request.status === 'open').map((request, index, visibleRequests) => (
+        {requestTab === 'open' && requests.filter((request) => request.status === 'open').map((request, index, visibleRequests) => {
+          const label = (request.billingOffice || 'Bitte Abrechnungsstelle wählen')
+            + (visibleRequests.filter((item) => item.billingOffice === request.billingOffice).length > 1
+              ? ` · ${request.applicantName || 'ohne Namen'} · ${index + 1}` : '')
+          return (
+          <div className="open-request-row" key={request.id}>
           <button
             type="button"
-            key={request.id}
             className={request.id === activeRequest.id ? 'active-request' : ''}
             disabled={submissionBusy}
             onClick={() => {
@@ -1147,22 +1262,25 @@ export default function App() {
               setExpandedReceiptId(null)
             }}
           >
-            {request.billingOffice || (requestTab === 'open' ? 'Bitte Abrechnungsstelle wählen' : 'Keine Abrechnungsstelle')}
-            {visibleRequests.filter((item) => item.billingOffice === request.billingOffice).length > 1
-              ? ` · ${request.applicantName || 'ohne Namen'} · ${index + 1}` : ''}
+            {label}
           </button>
-        ))}
+          <button type="button" className="delete-receipt" disabled={submissionBusy}
+            aria-label={`Antrag ${label} löschen`} title="Antrag löschen" onClick={() => deleteRequest(request)}>
+            <svg aria-hidden="true" fill="none" height="20" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" width="20">
+              <path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v7m4-7v7" />
+            </svg>
+          </button>
+          </div>
+        )})}
         {requestTab === 'open' && (
           <>
-            <button type="button" onClick={createRequest} disabled={submissionBusy || Boolean(createRequestReason)}
-              aria-describedby={createRequestReason ? 'create-request-hint' : undefined}>Neuen Antrag erstellen</button>
+            <button type="button" className="add-receipt" onClick={createRequest} disabled={submissionBusy || Boolean(createRequestReason)}
+              aria-label="Neuen Antrag erstellen" title="Neuen Antrag erstellen"
+              aria-describedby={createRequestReason ? 'create-request-hint' : undefined}>+</button>
             {createRequestReason && <p id="create-request-hint">{createRequestReason}</p>}
           </>
         )}
         </div>
-        {requestTab === 'open' && (
-          <button type="button" onClick={() => deleteRequest(activeRequest)} disabled={submissionBusy || activeRequest.status !== requestTab}>Antrag löschen</button>
-        )}
       </aside>
       {requestTab === 'open' && activeRequest.status === 'open' && requestDetails}
       </>
