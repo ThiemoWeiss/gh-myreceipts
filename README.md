@@ -7,7 +7,7 @@ An application for preparing Gospelhouse expense reimbursement requests.
 1. Wähle eine Abrechnungsstelle und gib Name, Vorname und gegebenenfalls E-Mail und IBAN ein.
 2. Klappe „Antragsdaten“ und „Belege“ bei Bedarf unabhängig voneinander ein oder aus.
 3. Füge im Bereich „Belege“ bis zu zehn Belege hinzu und gib jeweils Belegnummer, Datum, Beschreibung und Betrag ein.
-4. Wähle „PDF erzeugen“ für eine Vorschau oder „Einreichen“, um den Antrag zu speichern und den Druckdialog zu öffnen.
+4. Wähle das PDF-Symbol für eine Vorschau oder „Einreichen“, um den Antrag zu speichern und den Druckdialog zu öffnen.
 
 Das obere Feld „Belegnummer“ und die Felder ab „Zahlungsfreigabe“ bleiben im PDF unausgefüllt.
 
@@ -29,7 +29,7 @@ Gleiche Belegnummern werden angezeigt, verhindern aber nicht die PDF-Erzeugung. 
 
 „Einreichen“ ist verfügbar, sobald mindestens ein vollständiger Beleg mit gültigem Betrag vorhanden ist. Beim Einreichen prüft die App Name, Abrechnungsstelle und alle Belege; bei Erstattung ist auch die IBAN erforderlich. Unklare Datumsangaben bleiben nach einer Warnung zulässig. Anschließend wird der Antrag lokal als eingereicht gespeichert, ein PDF erzeugt und der Druckdialog geöffnet. Das Drucken startest du ausdrücklich im Dialog; ein elektronischer Versand findet nicht statt.
 
-Das eingereichte PDF bleibt zusammen mit den Antragsdaten lokal erhalten. Nach dem Einreichen klappt der Antrag mit seiner PDF-Vorschau automatisch auf. Die Vorschau wird zusammen mit dem Antrag ein- und ausgeklappt. Eingereichte Anträge sind schreibgeschützt und erhalten keine geänderten Vorgaben. Über „Eingereichtes PDF anzeigen“ kannst du das gespeicherte PDF erneut öffnen, drucken oder herunterladen. Falls der Browser den Druckdialog nicht öffnet, verwende „PDF drucken“ oder die Druckfunktion der Vorschau.
+Das eingereichte PDF bleibt zusammen mit den Antragsdaten lokal erhalten. Nach dem Einreichen klappt der Antrag mit seiner PDF-Vorschau automatisch auf. Die Vorschau wird zusammen mit dem Antrag ein- und ausgeklappt. Eingereichte Anträge sind schreibgeschützt und erhalten keine geänderten Vorgaben. Über das PDF-Symbol kannst du das gespeicherte PDF erneut öffnen, drucken oder herunterladen. Falls der Browser den Druckdialog nicht öffnet, verwende „PDF drucken“ oder die Druckfunktion der Vorschau.
 
 Unter „Eingereichte Anträge“ kannst du nach Abrechnungsstelle, Einreichungsdatum oder Belegdatum gruppieren und die Gruppen auf- oder absteigend sortieren. Die Gruppen und Anträge sind zunächst zugeklappt. Tippe auf einen Antrag, um seine Daten direkt darunter aufzuklappen; das Papierkorbsymbol daneben löscht ihn nach Bestätigung. Innerhalb einer Gruppe stehen die neuesten Einreichungen zuerst; Anträge ohne bekanntes Einreichungsdatum stehen zuletzt. Ein Antrag mit mehreren Belegdaten erscheint unter jedem dieser Daten. Fehlende oder ungültige Belegdaten stehen in einer eigenen Gruppe.
 

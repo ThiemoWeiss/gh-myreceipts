@@ -310,7 +310,8 @@ form {
   text-align: right;
 }
 
-.delete-receipt {
+.delete-receipt,
+.pdf-button {
   display: grid;
   place-items: center;
   min-width: 2.75rem;

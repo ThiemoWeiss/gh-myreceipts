@@ -52,6 +52,26 @@ function navigate(page: 'Offene Anträge' | 'Eingereichte Anträge' | 'Einstellu
   fireEvent.click(screen.getByRole('button', { name: page }))
 }
 
+test('uses the same accessible PDF icon for previews of open and submitted requests', () => {
+  saveRequests([
+    { ...createOpenRequest(), billingOffice: 'GH AA' },
+    { ...createOpenRequest(), status: 'submitted', submittedPdf: 'JVBERi0x', billingOffice: 'GH DON', applicantName: 'Test' },
+  ])
+  render(<App />)
+  const open = screen.getByRole('button', { name: 'PDF erzeugen' })
+  expect(open.getAttribute('title')).toBe('PDF erzeugen')
+  const icon = open.querySelector('svg')
+  expect(icon?.getAttribute('aria-hidden')).toBe('true')
+  expect(icon?.textContent).toBe('PDF')
+
+  navigate('Eingereichte Anträge')
+  fireEvent.click(screen.getByText('GH DON (1)'))
+  fireEvent.click(screen.getByRole('button', { name: 'Test' }))
+  const submitted = screen.getByRole('button', { name: 'Eingereichtes PDF anzeigen' })
+  expect(submitted.getAttribute('title')).toBe('Eingereichtes PDF anzeigen')
+  expect(submitted.querySelector('svg')?.outerHTML).toBe(icon?.outerHTML)
+})
+
 test('navigates through an accessible menu with disabled placeholders', () => {
   render(<App />)
   expect(screen.getByRole('heading', { name: 'Offene Anträge' })).toBeTruthy()

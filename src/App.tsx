@@ -34,6 +34,15 @@ import {
 import type { Preferences } from './preferencesStore'
 import './App.css'
 
+function PdfIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 28" width="30" height="35" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round">
+      <path d="M4 1.5h11l5 5V26.5H4z M15 1.5v5h5" />
+      <text x="12" y="19.5" textAnchor="middle" fill="currentColor" stroke="none" fontFamily="Arial, sans-serif" fontSize="6.5" fontWeight="bold">PDF</text>
+    </svg>
+  )
+}
+
 function hasReceiptFields(receipt: Receipt): boolean {
   return Boolean(receipt.number.trim() && receipt.date.trim()
     && receipt.description.trim() && receipt.amount.trim())
@@ -945,7 +954,9 @@ export default function App() {
 
         {activeRequest.status === 'open' ? (
           <>
-            <button type="submit" disabled={submissionBusy}>PDF erzeugen</button>
+            <button type="submit" className="pdf-button" aria-label="PDF erzeugen" title="PDF erzeugen" disabled={submissionBusy}>
+              <PdfIcon />
+            </button>
             {!hasValidReceipt && <p id="submit-receipt-hint">Für das Einreichen ist mindestens ein vollständiger Beleg mit gültigem Betrag erforderlich.</p>}
             <button type="button" onClick={submitRequest} disabled={submissionBusy || !hasValidReceipt}
               aria-describedby={!hasValidReceipt ? 'submit-receipt-hint' : undefined}>Einreichen</button>
@@ -954,14 +965,14 @@ export default function App() {
           <>
             <button type="button" onClick={withdrawRequest} disabled={submissionBusy}>Antrag zurückziehen</button>
             {activeRequest.submittedPdf ? (
-              <button type="button" onClick={() => {
+              <button type="button" className="pdf-button" aria-label="Eingereichtes PDF anzeigen" title="Eingereichtes PDF anzeigen" onClick={() => {
                 if (!activeRequest.submittedPdf) {
                   setError('Das eingereichte PDF ist nicht verfügbar.')
                   return
                 }
                 const bytes = Uint8Array.from(atob(activeRequest.submittedPdf), (character) => character.charCodeAt(0))
                 showPdf(activeRequest.id, bytes, false)
-              }} disabled={submissionBusy}>Eingereichtes PDF anzeigen</button>
+              }} disabled={submissionBusy}><PdfIcon /></button>
             ) : (
               <button type="button" onClick={submitRequest} disabled={submissionBusy}>PDF erneut erzeugen und drucken</button>
             )}
