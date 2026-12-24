@@ -13,7 +13,9 @@ Das obere Feld „Belegnummer“ und die Felder ab „Zahlungsfreigabe“ bleibe
 
 ### Offene Anträge und Belege
 
-Anträge werden lokal im Browser gespeichert. Über die Reiter wechselst du zwischen offenen und eingereichten Anträgen; standardmäßig sind die offenen Anträge ausgewählt. Mit „Neuen Antrag erstellen“ kannst du weitere Anträge anlegen, sofern kein offener Antrag ohne Abrechnungsstelle besteht und noch nicht alle Abrechnungsstellen einen offenen Antrag haben. Ist die vorgegebene Abrechnungsstelle bereits bei einem offenen Antrag belegt, bleibt sie beim neuen Antrag leer. Nachträglich kannst du eine bereits belegte Abrechnungsstelle auswählen; auch vorhandene Duplikate bleiben erhalten.
+Anträge werden lokal im Browser gespeichert. Über das Menü mit den drei waagerechten Strichen wechselst du zwischen offenen Anträgen, eingereichten Anträgen und Einstellungen; standardmäßig sind die offenen Anträge ausgewählt. „Kontakt“, „Impressum“ und „Über“ sind noch nicht verfügbar. Mit dem Pluszeichen bei den Abrechnungsstellen kannst du weitere Anträge anlegen, sofern kein offener Antrag ohne Abrechnungsstelle besteht und noch nicht alle Abrechnungsstellen einen offenen Antrag haben. Ist die vorgegebene Abrechnungsstelle bereits bei einem offenen Antrag belegt, bleibt sie beim neuen Antrag leer. Nachträglich kannst du eine bereits belegte Abrechnungsstelle auswählen; auch vorhandene Duplikate bleiben erhalten. Der Papierkorb neben einer Abrechnungsstelle löscht den zugehörigen offenen Antrag nach Bestätigung.
+
+Die IBAN wird in Viererblöcken und einem abschließenden Zweierblock angezeigt und in das PDF übernommen. Gib zuerst zwei Buchstaben und danach 20 Ziffern ein; Leerzeichen werden ergänzt. Das gilt auch für die IBAN-Vorgabe in den Einstellungen. Vor dem Einreichen prüft die App bei einer angegebenen IBAN Länge, Aufbau und Prüfziffer; das prüft nicht, ob das Konto existiert. IBANs mit anderer Länge oder Buchstaben nach den ersten beiden Zeichen werden nicht akzeptiert. Vorhandene gespeicherte Werte bleiben unverändert, müssen aber gegebenenfalls vor dem Einreichen korrigiert werden. Bei Spendenverzicht darf die IBAN leer bleiben.
 
 Mit dem Pluszeichen in der Zeile „Belege“ fügst du einen Beleg hinzu und öffnest ihn zur Eingabe. Änderungen werden automatisch gespeichert. Tippe auf die Belegzeile, um die Eingabe ein- oder auszuklappen. Beim Öffnen eines anderen Belegs klappt die Eingabe ebenfalls zu. Das Papierkorbsymbol löscht den jeweiligen Beleg. Der automatisch berechnete Gesamtbetrag bleibt auch bei zugeklapptem Belegbereich sichtbar.
 
@@ -29,7 +31,7 @@ Gleiche Belegnummern werden angezeigt, verhindern aber nicht die PDF-Erzeugung. 
 
 Das eingereichte PDF bleibt zusammen mit den Antragsdaten lokal erhalten. Nach dem Einreichen klappt der Antrag mit seiner PDF-Vorschau automatisch auf. Die Vorschau wird zusammen mit dem Antrag ein- und ausgeklappt. Eingereichte Anträge sind schreibgeschützt und erhalten keine geänderten Vorgaben. Über „Eingereichtes PDF anzeigen“ kannst du das gespeicherte PDF erneut öffnen, drucken oder herunterladen. Falls der Browser den Druckdialog nicht öffnet, verwende „PDF drucken“ oder die Druckfunktion der Vorschau.
 
-Im Reiter „Eingereichte Anträge“ kannst du nach Abrechnungsstelle, Einreichungsdatum oder Belegdatum gruppieren und die Gruppen auf- oder absteigend sortieren. Die Gruppen und Anträge sind zunächst zugeklappt. Tippe auf einen Antrag, um seine Daten direkt darunter aufzuklappen; das Papierkorbsymbol daneben löscht ihn nach Bestätigung. Innerhalb einer Gruppe stehen die neuesten Einreichungen zuerst; Anträge ohne bekanntes Einreichungsdatum stehen zuletzt. Ein Antrag mit mehreren Belegdaten erscheint unter jedem dieser Daten. Fehlende oder ungültige Belegdaten stehen in einer eigenen Gruppe.
+Unter „Eingereichte Anträge“ kannst du nach Abrechnungsstelle, Einreichungsdatum oder Belegdatum gruppieren und die Gruppen auf- oder absteigend sortieren. Die Gruppen und Anträge sind zunächst zugeklappt. Tippe auf einen Antrag, um seine Daten direkt darunter aufzuklappen; das Papierkorbsymbol daneben löscht ihn nach Bestätigung. Innerhalb einer Gruppe stehen die neuesten Einreichungen zuerst; Anträge ohne bekanntes Einreichungsdatum stehen zuletzt. Ein Antrag mit mehreren Belegdaten erscheint unter jedem dieser Daten. Fehlende oder ungültige Belegdaten stehen in einer eigenen Gruppe.
 
 Für neue Einreichungen speichert die App das lokale Tagesdatum. Bei älteren Einreichungen kannst du ein fehlendes Einreichungsdatum nachtragen; bis dahin erscheint der Antrag in der Gruppe „Einreichungsdatum unbekannt“. Prüfe die Eingabe vor der Bestätigung: Nach dem Speichern kann das Datum nicht geändert werden. Beim Zurückziehen wird es verworfen; bei einer erneuten Einreichung wird das aktuelle Datum gespeichert.
 
@@ -41,7 +43,7 @@ Mit „Antrag zurückziehen“ wird der Antrag nach Bestätigung wieder bearbeit
 
 ### Einstellungen
 
-Über das Zahnradsymbol „Einstellungen“ gelangst du auf eine eigene Seite. Unter „Erscheinungsbild“ kannst du zwischen „Systemeinstellung“, „Hell“ und „Dunkel“ wählen. Standard ist die Systemeinstellung; die Änderung gilt sofort für die gesamte App und wird lokal gespeichert.
+Über das Menü gelangst du auf die Seite „Einstellungen“. Unter „Erscheinungsbild“ kannst du zwischen „Systemeinstellung“, „Hell“ und „Dunkel“ wählen. Standard ist die Systemeinstellung; die Änderung gilt sofort für die gesamte App und wird lokal gespeichert.
 
 Dort werden auch Vorgaben für Name, E-Mail, IBAN, Spendenverzicht und Abrechnungsstelle lokal gespeichert. Wähle offene Anträge aus und übernimm die Vorgaben mit „Vorgaben übernehmen“. Mit „Zurück zum Antrag“ kehrst du zum Formular zurück.
 

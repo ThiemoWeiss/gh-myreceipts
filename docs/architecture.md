@@ -58,7 +58,7 @@ The user enters one reimbursement request and one receipt in German and generate
 ### Submission flow
 
 1. The user edits an open request with up to ten receipts.
-2. The app checks the required request and receipt fields.
+2. The app checks the required request and receipt fields. On submission, a provided IBAN must have two letters, 20 digits, and valid check digits; existing stored values are not migrated. IBAN display and PDF output use four-character groups.
 3. On submission, the request is stored as submitted with the local calendar date; the PDF is generated, stored locally, and displayed for printing. The applicant-signature date and JPG/PNG signature are independently optional.
 4. The user starts printing explicitly. The browser cannot reliably confirm that paper was printed or distinguish every dialog outcome.
 5. On PDF-generation or PDF-storage failure, the user decides the request status. Storage errors and concurrent changes are reported. After the print dialog, status changes are available through a separate action rather than an automatic prompt.
