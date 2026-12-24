@@ -52,6 +52,84 @@ function navigate(page: 'Offene Anträge' | 'Eingereichte Anträge' | 'Einstellu
   fireEvent.click(screen.getByRole('button', { name: page }))
 }
 
+test('saves the current open request as defaults only after confirmation', () => {
+  const preferences = {
+    ...createDefaultPreferences(), applicantName: 'Alt', email: 'alt@example.test', iban: 'alt',
+    billingOffice: 'GH DON', donationWaiver: true, appearance: 'dark' as const, dateFormat: 'iso' as const,
+  }
+  const first = { ...createOpenRequest(), applicantName: 'Testperson', email: '', iban: '', billingOffice: 'GH AA' }
+  const second = { ...createOpenRequest(), applicantName: 'Andere Person', billingOffice: 'GH DON' }
+  savePreferences(preferences)
+  saveRequests([first, second])
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  render(<App />)
+  const save = screen.getByRole('button', { name: 'Antragsdaten als Vorgaben speichern' })
+  expect(save.getAttribute('title')).toBe('Antragsdaten als Vorgaben speichern')
+  expect(save.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
+  fireEvent.click(save)
+  expect(loadPreferences()).toEqual(preferences)
+  expect(loadRequests()).toEqual([first, second])
+  fireEvent.click(save)
+  expect(confirm).toHaveBeenCalledTimes(2)
+  expect(loadPreferences()).toEqual({
+    ...preferences, applicantName: 'Testperson', email: '', iban: '', billingOffice: 'GH AA', donationWaiver: false,
+  })
+  expect(loadRequests()).toEqual([first, second])
+  expect(screen.getByRole('status').textContent).toContain('Vorgaben gespeichert')
+  fireEvent.click(screen.getByRole('button', { name: 'Neuen Antrag erstellen' }))
+  const dialog = screen.getByRole('dialog', { name: 'Abrechnungsstelle wählen' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'GH FLB' }))
+  expect(loadRequests()[2]).toMatchObject({
+    applicantName: 'Testperson', email: '', iban: '', billingOffice: 'GH FLB', donationWaiver: false,
+  })
+})
+
+test('can save defaults from a submitted request without modifying it or its PDF', () => {
+  const submitted = {
+    ...createOpenRequest(), status: 'submitted' as const, submittedPdf: 'JVBERi0x',
+    applicantName: 'Testperson', billingOffice: 'GH AA', donationWaiver: true,
+  }
+  saveRequests([submitted])
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  render(<App />)
+  navigate('Eingereichte Anträge')
+  fireEvent.click(screen.getByText('GH AA (1)'))
+  fireEvent.click(screen.getByRole('button', { name: 'Testperson' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Antragsdaten als Vorgaben speichern' }))
+  expect(loadPreferences()).toMatchObject({
+    applicantName: 'Testperson', billingOffice: 'GH AA', donationWaiver: true,
+  })
+  expect(loadRequests()).toEqual([submitted])
+})
+
+test('does not overwrite defaults changed in another tab when saving request data', () => {
+  saveRequests([{ ...createOpenRequest(), applicantName: 'Testperson', billingOffice: 'GH AA' }])
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  render(<App />)
+  const updated = { ...createDefaultPreferences(), applicantName: 'Andere Vorgabe' }
+  savePreferences(updated)
+  fireEvent.click(screen.getByRole('button', { name: 'Antragsdaten als Vorgaben speichern' }))
+  expect(screen.getByRole('alert').textContent).toContain('zwischenzeitlich geändert')
+  expect(screen.queryByRole('status')).toBeNull()
+  expect(loadPreferences()).toEqual(updated)
+})
+
+test('reports a storage failure when saving request data as defaults', () => {
+  saveRequests([{ ...createOpenRequest(), applicantName: 'Testperson', billingOffice: 'GH AA' }])
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  render(<App />)
+  const setItem = Storage.prototype.setItem
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+    if (key === 'gh-myreceipts.preferences.v1') throw new Error('Storage unavailable')
+    return setItem.call(this, key, value)
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Antragsdaten als Vorgaben speichern' }))
+  expect(screen.getByRole('alert').textContent).toContain('nicht gespeichert')
+  expect(screen.queryByRole('status')).toBeNull()
+  expect((screen.getByRole('button', { name: 'Antragsdaten als Vorgaben speichern' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(loadPreferences()).toEqual(createDefaultPreferences())
+})
+
 test('uses the same accessible PDF icon for previews of open and submitted requests', () => {
   saveRequests([
     { ...createOpenRequest(), billingOffice: 'GH AA' },
@@ -1253,6 +1331,7 @@ test('warns about unreadable preferences and prevents overwriting them', () => {
   localStorage.setItem('gh-myreceipts.preferences.v1', '{invalid')
   render(<App />)
   expect(screen.getByRole('alert').textContent).toContain('Vorgaben')
+  expect((screen.getByRole('button', { name: 'Antragsdaten als Vorgaben speichern' }) as HTMLButtonElement).disabled).toBe(true)
   navigate('Einstellungen')
   expect(screen.getByLabelText('Vorgabe Name, Vorname').matches(':disabled')).toBe(true)
   expect(localStorage.getItem('gh-myreceipts.preferences.v1')).toBe('{invalid')
