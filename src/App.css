@@ -107,10 +107,20 @@ main > aside {
   margin: 0;
 }
 
-.office-dialog-actions {
+.office-dialog-content {
+  display: grid;
+  gap: 1rem;
+}
+
+.office-dialog-options {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+.office-dialog-options button,
+.office-dialog-content > button {
+  min-height: 2.75rem;
 }
 
 .request-list p {

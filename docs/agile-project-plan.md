@@ -49,7 +49,7 @@ Status: implemented.
 The user reports successful manual testing of the version 0.8.1 receipt-entry and request-creation changes, including on a Samsung Galaxy S23.
 
 - Store data locally and allow multiple open requests.
-- Allow creating a new request only when no open request lacks a billing office and at least one office has no open request. If the default is occupied, offer a cancellable selection of unoccupied offices. Assign the only remaining office automatically; without a default and with several offices available, leave the office blank. Later manual changes, preference adoption, or withdrawal may create duplicates.
+- Allow creating a new request only when no open request lacks a billing office and at least one office has no open request. If the default is occupied, offer a cancellable selection of unoccupied offices; selecting one immediately creates the request. Assign the only remaining office automatically; without a default and with several offices available, leave the office blank. Later manual changes, preference adoption, or withdrawal may create duplicates.
 - Add, edit, and delete receipt entries, with a maximum of ten entries per request. A backup merge may temporarily exceed this limit; adding receipts and generating a PDF remain blocked until the count is reduced.
 - Add receipts from the section heading, initializing each new receipt with the current local date. Insert date separators while entering digits, and select zero amounts for replacement.
 - Navigate between open requests, submitted requests, and settings through the app menu. Provide disabled placeholders for contact, legal notice, and about; confirm deletion of an open request using the trash control next to its office.

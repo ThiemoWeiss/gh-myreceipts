@@ -129,7 +129,6 @@ export default function App() {
   )
   const [menuOpen, setMenuOpen] = useState(false)
   const [pendingRequestPreferences, setPendingRequestPreferences] = useState<Preferences | null>(null)
-  const [selectedNewOffice, setSelectedNewOffice] = useState('')
   const [officeSelectionError, setOfficeSelectionError] = useState('')
   const [applicantDetailsOpen, setApplicantDetailsOpen] = useState(initialPreferences.value.applicantDetailsInitiallyOpen)
   const [receiptsOpen, setReceiptsOpen] = useState(initialPreferences.value.receiptsInitiallyOpen)
@@ -297,7 +296,6 @@ export default function App() {
       addRequestWithPreferences(savedPreferences, availableOffices[0])
     } else if (savedPreferences.billingOffice
       && !availableOffices.some((office) => office === savedPreferences.billingOffice)) {
-      setSelectedNewOffice('')
       setOfficeSelectionError('')
       setPendingRequestPreferences(savedPreferences)
     } else {
@@ -305,13 +303,12 @@ export default function App() {
     }
   }
 
-  const confirmNewOffice = (event: FormEvent) => {
-    event.preventDefault()
-    if (!pendingRequestPreferences || !availableOffices.some((office) => office === selectedNewOffice)) {
+  const chooseNewOffice = (office: string) => {
+    if (!pendingRequestPreferences || !availableOffices.some((available) => available === office)) {
       setOfficeSelectionError('Bitte eine freie Abrechnungsstelle auswählen.')
       return
     }
-    addRequestWithPreferences(pendingRequestPreferences, selectedNewOffice)
+    addRequestWithPreferences(pendingRequestPreferences, office)
     officeDialogRef.current?.close()
   }
 
@@ -981,7 +978,6 @@ export default function App() {
         <dialog ref={officeDialogRef} className="office-dialog" aria-labelledby="office-dialog-title"
           onClose={() => {
             setPendingRequestPreferences(null)
-            setSelectedNewOffice('')
             setOfficeSelectionError('')
           }}
           onCancel={(event) => {
@@ -994,25 +990,19 @@ export default function App() {
               event.currentTarget.close()
             }
           }}>
-          <form onSubmit={confirmNewOffice}>
+          <div className="office-dialog-content">
             <h2 id="office-dialog-title">Abrechnungsstelle wählen</h2>
             <p>Für die vorgegebene Abrechnungsstelle besteht bereits ein offener Antrag.</p>
-            <label>
-              Alternative Abrechnungsstelle
-              <select value={selectedNewOffice} autoFocus onChange={(event) => {
-                setSelectedNewOffice(event.target.value)
-                setOfficeSelectionError('')
-              }}>
-                <option value="">Bitte wählen</option>
-                {availableOffices.map((office) => <option key={office} value={office}>{office}</option>)}
-              </select>
-            </label>
-            {officeSelectionError && <p role="alert">{officeSelectionError}</p>}
-            <div className="office-dialog-actions">
-              <button type="submit" disabled={!selectedNewOffice}>Antrag erstellen</button>
-              <button type="button" onClick={() => officeDialogRef.current?.close()}>Abbrechen</button>
+            <div className="office-dialog-options">
+              {availableOffices.map((office, index) => (
+                <button type="button" key={office} autoFocus={index === 0} onClick={() => chooseNewOffice(office)}>
+                  {office}
+                </button>
+              ))}
             </div>
-          </form>
+            {officeSelectionError && <p role="alert">{officeSelectionError}</p>}
+            <button type="button" onClick={() => officeDialogRef.current?.close()}>Abbrechen</button>
+          </div>
         </dialog>
       )}
       <header className="app-header">
