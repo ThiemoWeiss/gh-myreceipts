@@ -65,6 +65,7 @@ Status for version 1.x.x: English (US) and language switching are deferred. The 
 Status preferences: applicant defaults and selected-open-request adoption are implemented for automated verification.
 
 - Provide a settings view with an app-wide appearance choice: system (default), light, or dark.
+- Group settings by purpose and use accessible switches for on/off options; keep checkboxes for selecting requests before applying defaults. Disable signature controls when signature inclusion is off without deleting the local graphic.
 - Provide independent default expansion settings for applicant details and receipts. Apply them at startup and when returning from settings; keep manual changes when switching requests.
 - Automatic receipt numbering is a default for new requests and can be adopted by individually selected open requests.
 - Provide defaults for donation waiver, applicant name, email, IBAN, and exactly one billing office.
@@ -101,6 +102,7 @@ Status: local JSON export and import for requests, submitted PDFs, preferences, 
 - Verify the supported Android experience using available devices and browsers.
 - The user reports a short iPhone SE test on iOS 27.2.1 without relevant deviations. Complete iPhone and iPad device verification remains open.
 - Assess offline behavior and add support where feasible without presenting it as a version 1 requirement.
+- Supply a web app manifest and Android and Apple home-screen icons. Device testing of the new installation flow is pending; offline operation is not yet implemented.
 
 The milestones are a proposed ordering, not a commitment to implement each as one pull request. Keep feature branches and PRs small enough for meaningful review.
 

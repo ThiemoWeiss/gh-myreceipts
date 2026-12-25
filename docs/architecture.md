@@ -78,6 +78,8 @@ Automatic receipt numbering is stored with each request and defaults to on when 
 
 The app-wide appearance setting supports system, light, and dark modes. System is the default and follows device changes. Backup format version 3 includes appearance; versions 1 and 2 import with the system default. Existing local settings retain precedence during import, and older app versions cannot read version 3 backups.
 
+Settings use labeled switches for on/off options and checkboxes for the staged selection of open requests. Signature controls are disabled when signature inclusion is off; the stored graphic and placement remain intact.
+
 Date format is stored per request, with a default for new and individually selected open requests. A new receipt starts with the current local date; digit entry inserts separators according to the request format. Valid Gregorian dates are displayed and printed as `dd.mm.YYYY` or `YYYY-mm-dd`; unclear or invalid text is retained and produces a non-blocking warning. Merging receipts converts valid dates to the existing request's format. Independent app-wide section defaults apply at startup and on return from settings, not when switching requests. Backup format version 4 includes these settings; versions 1 through 3 migrate to German dates and expanded sections. Older app versions cannot import version 4 backups.
 
 Backup format version 5 stores request status and the submitted PDF. Earlier backups migrate requests as open. Older app versions cannot import version 5 backups.
@@ -94,6 +96,7 @@ Backup format version 7 includes signature options, local graphics, placement, a
 - **External file synchronization:** a local export can still be synchronized by the device or a configured service; warn rather than claim this is technically preventable.
 - **Public code:** test fixtures and logs must not contain real personal data or secrets. Do not introduce analytics or other data transfers that conflict with the privacy requirement.
 - **Apple compatibility:** the user reports a short iPhone SE test on iOS 27.2.1 without relevant deviations. Comprehensive iPhone and iPad support remains unverified.
+- **Home-screen integration:** a scoped web app manifest and local PNG icons support browser home-screen options, including an Apple touch icon. The new flow still needs device testing; no service worker or offline support is provided.
 - **Digital processing:** legal and financial requirements for future electronic submission require separate investigation before that feature is designed.
 - **PDF acceptance:** the first milestone requires field-exact placement on the supplied form, not only readable generated content.
 - **PDF delivery:** preview remains available for open requests; submission stores the generated PDF and attempts to open the print dialog.

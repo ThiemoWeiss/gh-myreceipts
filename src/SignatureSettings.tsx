@@ -103,7 +103,7 @@ export function SignatureSettings({ signature, disabled, dateExample, onChange }
   }
 
   return (
-    <div className="signature-settings">
+    <div className="signature-settings" aria-disabled={disabled}>
       <label>
         JPG- oder PNG-Unterschrift auswählen
         <input type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" disabled={disabled} onChange={selectImage} />

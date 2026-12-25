@@ -11,6 +11,8 @@
   --active-border: #1d4ed8;
   --focus: #1d4ed8;
   --error-border: #b91c1c;
+  --switch-on: #1d4ed8;
+  --switch-on-thumb: #fff;
   color: var(--text);
   background: var(--page-background);
 }
@@ -27,6 +29,8 @@
   --active-border: #93c5fd;
   --focus: #93c5fd;
   --error-border: #fca5a5;
+  --switch-on: #93c5fd;
+  --switch-on-thumb: #111827;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -43,6 +47,8 @@
     --active-border: #93c5fd;
     --focus: #93c5fd;
     --error-border: #fca5a5;
+    --switch-on: #93c5fd;
+    --switch-on-thumb: #111827;
   }
 }
 
@@ -411,17 +417,66 @@ button {
   cursor: pointer;
 }
 
-label.donation-waiver-option {
+label.switch-row,
+.backup-section label.switch-row {
   display: flex;
-  flex-direction: row;
   align-items: center;
-  gap: 0.35rem;
-  width: fit-content;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.75rem;
+  cursor: pointer;
 }
 
-label.donation-waiver-option input {
-  min-height: 1rem;
+input.switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 3rem;
+  height: 1.75rem;
+  min-height: 0;
   margin: 0;
+  border: 2px solid var(--strong-border);
+  border-radius: 1rem;
+  background: #6b7280;
+  cursor: inherit;
+}
+
+input.switch::before {
+  content: "";
+  position: absolute;
+  top: 0.125rem;
+  left: 0.125rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: #fff;
+}
+
+input.switch:checked {
+  border-color: var(--switch-on);
+  background: var(--switch-on);
+}
+
+input.switch:checked::before {
+  transform: translateX(1.25rem);
+  background: var(--switch-on-thumb);
+}
+
+label.switch-row:has(input:disabled) {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (forced-colors: active) {
+  input.switch {
+    appearance: auto;
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  input.switch::before {
+    display: none;
+  }
 }
 
 .configuration {
@@ -438,6 +493,44 @@ label.donation-waiver-option input {
   border: 0;
   margin: 0;
   padding: 0;
+}
+
+.settings-group {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0.75rem 1rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+}
+
+.settings-group legend {
+  padding: 0 0.25rem;
+  font-weight: 600;
+}
+
+.settings-group p {
+  margin: 0;
+}
+
+.signature-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border-left: 3px solid var(--border);
+}
+
+.signature-settings input[type="file"] {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.signature-settings[aria-disabled="true"] {
+  opacity: 0.6;
 }
 
 .backup-section,
@@ -476,7 +569,7 @@ label.donation-waiver-option input {
   overflow-wrap: anywhere;
 }
 
-.configuration fieldset:not(.configuration-fields) label {
+.configuration .adoption-list label {
   display: flex;
   grid-template-columns: none;
   align-items: center;
@@ -506,4 +599,8 @@ label.donation-waiver-option input {
 
 .signature-placement image {
   cursor: move;
+}
+
+.signature-settings[aria-disabled="true"] .signature-placement image {
+  cursor: default;
 }

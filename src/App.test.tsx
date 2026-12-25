@@ -251,14 +251,47 @@ test('previews and stores the optional applicant signature date on submission', 
   expect(loadRequests()[0]).toMatchObject({ signatureDate: currentDateExample('iso') })
 })
 
+test('disables signature details when signature insertion is off without losing the saved graphic', () => {
+  const signature = { jpeg: '/9j/2Q==', offsetX: 2, offsetY: -1, scale: 80 }
+  savePreferences({ ...createDefaultPreferences(), signature })
+  render(<App />)
+  navigate('Einstellungen')
+
+  const insertSignature = screen.getByRole('switch', { name: 'Unterschrift einfügen' })
+  const imageInput = screen.getByLabelText('JPG- oder PNG-Unterschrift auswählen') as HTMLInputElement
+  const offset = screen.getByLabelText('Horizontaler Versatz (mm)') as HTMLInputElement
+  const remove = screen.getByRole('button', { name: 'Unterschriftsvorgabe entfernen' }) as HTMLButtonElement
+  expect(imageInput.disabled).toBe(true)
+  expect(offset.disabled).toBe(true)
+  expect(remove.disabled).toBe(true)
+
+  fireEvent.click(insertSignature)
+  expect(imageInput.disabled).toBe(false)
+  expect(offset.disabled).toBe(false)
+  expect(remove.disabled).toBe(false)
+  fireEvent.click(insertSignature)
+  expect(imageInput.disabled).toBe(true)
+  expect(loadPreferences().signature).toEqual(signature)
+})
+
+test('uses switches for immediate settings but checkboxes for staged request selection', () => {
+  saveRequests([{ ...createOpenRequest(), billingOffice: 'GH AA' }])
+  render(<App />)
+  navigate('Einstellungen')
+
+  expect(screen.getByRole('switch', { name: 'Automatische Belegnummerierung' })).toBeTruthy()
+  expect(screen.getByRole('switch', { name: 'Unterschriftsgrafiken in Sicherung aufnehmen' })).toBeTruthy()
+  expect(screen.getByRole('checkbox', { name: 'Vorgabe übernehmen' })).toBeTruthy()
+})
+
 test('allows enabling signature and choosing whether to include it in a backup', () => {
   render(<App />)
   navigate('Einstellungen')
-  expect((screen.getByRole('checkbox', { name: 'Datum beim Einreichen automatisch einfügen' }) as HTMLInputElement).checked).toBe(true)
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Unterschrift einfügen' }))
-  expect((screen.getByRole('checkbox', { name: 'Unterschrift einfügen' }) as HTMLInputElement).checked).toBe(true)
+  expect((screen.getByRole('switch', { name: 'Datum beim Einreichen automatisch einfügen' }) as HTMLInputElement).checked).toBe(true)
+  fireEvent.click(screen.getByRole('switch', { name: 'Unterschrift einfügen' }))
+  expect((screen.getByRole('switch', { name: 'Unterschrift einfügen' }) as HTMLInputElement).checked).toBe(true)
   expect(screen.getByLabelText('JPG- oder PNG-Unterschrift auswählen')).toBeTruthy()
-  expect((screen.getByRole('checkbox', { name: 'Unterschriftsgrafiken in Sicherung aufnehmen' }) as HTMLInputElement).checked).toBe(false)
+  expect((screen.getByRole('switch', { name: 'Unterschriftsgrafiken in Sicherung aufnehmen' }) as HTMLInputElement).checked).toBe(false)
 })
 
 test.each([
@@ -431,8 +464,8 @@ test('applies independent section defaults after settings and on startup, but no
   const { unmount } = render(<App />)
   fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH AA' } })
   navigate('Einstellungen')
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Antragsdaten standardmäßig aufgeklappt' }))
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Belege standardmäßig aufgeklappt' }))
+  fireEvent.click(screen.getByRole('switch', { name: 'Antragsdaten standardmäßig aufgeklappt' }))
+  fireEvent.click(screen.getByRole('switch', { name: 'Belege standardmäßig aufgeklappt' }))
   fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
   expect(screen.getByRole('button', { name: 'Antragsdaten' }).getAttribute('aria-expanded')).toBe('false')
   const receipts = screen.getByRole('button', { name: /Belege.*Gesamtbetrag/ })
@@ -464,7 +497,7 @@ test('shows date examples, applies the selected format to selected requests, and
   expect(format.options[1].textContent).toMatch(/\d{4}-\d{2}-\d{2}/)
   fireEvent.change(format, { target: { value: 'iso' } })
   fireEvent.change(screen.getByLabelText('Vorgabe Name, Vorname'), { target: { value: 'Test' } })
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Vorgabe Spendenverzicht' }))
+  fireEvent.click(screen.getByRole('switch', { name: 'Vorgabe Spendenverzicht' }))
   fireEvent.click(screen.getAllByRole('checkbox', { name: 'Vorgabe übernehmen' })[0])
   fireEvent.click(screen.getByRole('button', { name: 'Vorgaben übernehmen' }))
   fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
@@ -1442,7 +1475,7 @@ test('shows the reimbursement form', () => {
   expect(screen.getByLabelText('Datum')).toBeTruthy()
   expect(screen.getByLabelText('Beschreibung')).toBeTruthy()
   expect(screen.getByLabelText('Betrag')).toBeTruthy()
-  expect(screen.getByRole('checkbox', { name: 'Spende - Verzicht auf Erstattung' })).toBeTruthy()
+  expect(screen.getByRole('switch', { name: 'Spende - Verzicht auf Erstattung' })).toBeTruthy()
 })
 
 test('adds a receipt from the collapsed heading and opens it', () => {
@@ -1517,7 +1550,7 @@ test('uses the default receipt date when generating the PDF', async () => {
   render(<App />)
   fireEvent.change(screen.getByLabelText('Name, Vorname'), { target: { value: 'Test' } })
   fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH AA' } })
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Spende - Verzicht auf Erstattung' }))
+  fireEvent.click(screen.getByRole('switch', { name: 'Spende - Verzicht auf Erstattung' }))
   fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
   fireEvent.change(screen.getByLabelText('Beschreibung'), { target: { value: 'Test' } })
   fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
@@ -1579,7 +1612,7 @@ test('applies automatic numbering only to selected requests and new requests', (
   fireEvent.click(screen.getByRole('button', { name: 'Neuen Antrag erstellen' }))
   fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH DON' } })
   navigate('Einstellungen')
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Automatische Belegnummerierung' }))
+  fireEvent.click(screen.getByRole('switch', { name: 'Automatische Belegnummerierung' }))
   fireEvent.click(screen.getAllByRole('checkbox', { name: 'Vorgabe übernehmen' })[0])
   fireEvent.click(screen.getByRole('button', { name: 'Vorgaben übernehmen' }))
   fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
@@ -1713,7 +1746,7 @@ test('asks for a free office when the default is occupied and permits cancellati
   const office = screen.getByLabelText('Abrechnungsstelle') as HTMLSelectElement
   expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Erika Muster')
   expect((screen.getByLabelText('E-Mail-Adresse') as HTMLInputElement).value).toBe('erika@example.test')
-  expect((screen.getByRole('checkbox', { name: 'Spende - Verzicht auf Erstattung' }) as HTMLInputElement).checked).toBe(true)
+  expect((screen.getByRole('switch', { name: 'Spende - Verzicht auf Erstattung' }) as HTMLInputElement).checked).toBe(true)
   expect(office.value).toBe('GH FLB')
   expect(Array.from(office.options).some((option) => option.value === 'GH AA')).toBe(true)
   expect(screen.queryByRole('status')).toBeNull()
@@ -1879,7 +1912,7 @@ test('invalidates an existing PDF preview after applying preferences', async () 
   render(<App />)
   fireEvent.change(screen.getByLabelText('Name, Vorname'), { target: { value: 'Erika Muster' } })
   fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH FLB' } })
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Spende - Verzicht auf Erstattung' }))
+  fireEvent.click(screen.getByRole('switch', { name: 'Spende - Verzicht auf Erstattung' }))
   fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
   fireEvent.change(screen.getByLabelText('Datum'), { target: { value: '21.12.2026' } })
   fireEvent.change(screen.getByLabelText('Beschreibung'), { target: { value: 'Testmaterial' } })
@@ -1904,7 +1937,7 @@ test('does not show a PDF generated from data changed during generation', async 
   render(<App />)
   fireEvent.change(screen.getByLabelText('Name, Vorname'), { target: { value: 'Erika Muster' } })
   fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH FLB' } })
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Spende - Verzicht auf Erstattung' }))
+  fireEvent.click(screen.getByRole('switch', { name: 'Spende - Verzicht auf Erstattung' }))
   fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
   fireEvent.change(screen.getByLabelText('Datum'), { target: { value: '21.12.2026' } })
   fireEvent.change(screen.getByLabelText('Beschreibung'), { target: { value: 'Testmaterial' } })
@@ -2009,7 +2042,7 @@ test('collapses receipt controls independently while keeping the total and edits
   render(<App />)
   fireEvent.change(screen.getByLabelText('Name, Vorname'), { target: { value: 'Erika Muster' } })
   fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH AA' } })
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Spende - Verzicht auf Erstattung' }))
+  fireEvent.click(screen.getByRole('switch', { name: 'Spende - Verzicht auf Erstattung' }))
   fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
   fireEvent.change(screen.getByLabelText('Datum'), { target: { value: '22.12.2026' } })
   fireEvent.change(screen.getByLabelText('Beschreibung'), { target: { value: 'Testmaterial' } })

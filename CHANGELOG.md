@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.0] - 2026-12-25
+
+### Added
+- Provide a web app manifest and home-screen icons for Android and Apple devices
+
+### Changed
+- Group settings, replace on/off checkboxes with switches, and retain checkboxes for staged request selection
+- Disable signature details while signature inclusion is off without deleting the saved graphic
+
 ## [0.8.1] - 2026-12-23
 
 ### Changed

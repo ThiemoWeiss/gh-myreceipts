@@ -281,10 +281,10 @@ export function BackupSection({
       <p>Die Sicherung enthält persönliche Daten und IBANs unverschlüsselt. Speicherorte mit Cloud-Synchronisierung können die Datei außerhalb dieses Geräts speichern.</p>
       <p>Gespeicherte eingereichte PDFs können unabhängig von dieser Auswahl eine Unterschrift enthalten.</p>
       <p>Ändere während des Imports keine Daten in anderen Tabs.</p>
-      <label>
-        <input type="checkbox" checked={includeSignature} disabled={busy}
+      <label className="switch-row">
+        <span>Unterschriftsgrafiken in Sicherung aufnehmen</span>
+        <input type="checkbox" role="switch" className="switch" checked={includeSignature} disabled={busy}
           onChange={(event) => setIncludeSignature(event.target.checked)} />
-        Unterschriftsgrafiken in Sicherung aufnehmen
       </label>
       <button type="button" onClick={exportBackup} disabled={busy || requestsError || preferencesError}>
         Sicherung exportieren

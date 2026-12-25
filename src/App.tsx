@@ -813,10 +813,12 @@ export default function App() {
             onChange={(event) => updateActiveRequestField('email', event.target.value)}
           />
         </label>
-        <label className="donation-waiver-option">
+        <label className="switch-row">
           <span>Spende - Verzicht auf Erstattung</span>
           <input
             type="checkbox"
+            role="switch"
+            className="switch"
             checked={activeRequest.donationWaiver}
             disabled={activeRequest.status === 'submitted' || submissionBusy}
             onChange={(event) => updateActiveRequestField(
@@ -1097,146 +1099,163 @@ export default function App() {
           <button type="button" onClick={closeConfiguration} disabled={backupActive}>
             <span aria-hidden="true">← </span>Zurück zum Antrag
           </button>
-          <label>
-            Erscheinungsbild
-            <select
-              value={preferences.appearance}
-              disabled={Boolean(preferencesError) || backupActive}
-              onChange={(event) => {
-                const value = event.target.value
-                if (value === 'system' || value === 'light' || value === 'dark') {
-                  updatePreferences({ appearance: value })
-                } else {
-                  setPreferencesError('Das ausgewählte Erscheinungsbild ist ungültig. Öffne die Einstellungen erneut.')
-                }
-              }}
-            >
-              <option value="system">Systemeinstellung</option>
-              <option value="light">Hell</option>
-              <option value="dark">Dunkel</option>
-            </select>
-          </label>
-          <label className="donation-waiver-option">
-            <span>Antragsdaten standardmäßig aufgeklappt</span>
-            <input
-              type="checkbox"
-              checked={preferences.applicantDetailsInitiallyOpen}
-              disabled={Boolean(preferencesError) || backupActive}
-              onChange={(event) => updatePreferences({ applicantDetailsInitiallyOpen: event.target.checked })}
-            />
-          </label>
-          <label className="donation-waiver-option">
-            <span>Belege standardmäßig aufgeklappt</span>
-            <input
-              type="checkbox"
-              checked={preferences.receiptsInitiallyOpen}
-              disabled={Boolean(preferencesError) || backupActive}
-              onChange={(event) => updatePreferences({ receiptsInitiallyOpen: event.target.checked })}
-            />
-          </label>
+          <fieldset className="settings-group" disabled={Boolean(preferencesError) || backupActive}>
+            <legend>Darstellung</legend>
+            <label>
+              Erscheinungsbild
+              <select
+                value={preferences.appearance}
+                disabled={Boolean(preferencesError) || backupActive}
+                onChange={(event) => {
+                  const value = event.target.value
+                  if (value === 'system' || value === 'light' || value === 'dark') {
+                    updatePreferences({ appearance: value })
+                  } else {
+                    setPreferencesError('Das ausgewählte Erscheinungsbild ist ungültig. Öffne die Einstellungen erneut.')
+                  }
+                }}
+              >
+                <option value="system">Systemeinstellung</option>
+                <option value="light">Hell</option>
+                <option value="dark">Dunkel</option>
+              </select>
+            </label>
+            <label className="switch-row">
+              <span>Antragsdaten standardmäßig aufgeklappt</span>
+              <input
+                type="checkbox"
+                role="switch"
+                className="switch"
+                checked={preferences.applicantDetailsInitiallyOpen}
+                disabled={Boolean(preferencesError) || backupActive}
+                onChange={(event) => updatePreferences({ applicantDetailsInitiallyOpen: event.target.checked })}
+              />
+            </label>
+            <label className="switch-row">
+              <span>Belege standardmäßig aufgeklappt</span>
+              <input
+                type="checkbox"
+                role="switch"
+                className="switch"
+                checked={preferences.receiptsInitiallyOpen}
+                disabled={Boolean(preferencesError) || backupActive}
+                onChange={(event) => updatePreferences({ receiptsInitiallyOpen: event.target.checked })}
+              />
+            </label>
+          </fieldset>
           <fieldset className="configuration-fields" disabled={Boolean(preferencesError) || backupActive || Boolean(requestsError)}>
-          <label>
-            Vorgabe Datumsformat
-            <select
-              value={preferences.dateFormat}
-              onChange={(event) => {
-                if (isDateFormat(event.target.value)) {
-                  updatePreferences({ dateFormat: event.target.value })
-                } else {
-                  setPreferencesError('Das ausgewählte Datumsformat ist ungültig. Öffne die Einstellungen erneut.')
-                }
-              }}
-            >
-              <option value="german">TT.MM.JJJJ ({currentDateExample('german')})</option>
-              <option value="iso">JJJJ-MM-TT ({currentDateExample('iso')})</option>
-            </select>
-          </label>
-          <p>Das Datumsformat gilt für neue Anträge. Bestehende Anträge können es unten übernehmen.</p>
-          <label>
-            Vorgabe Name, Vorname
-            <input
-              value={preferences.applicantName}
-              onChange={(event) => updatePreferences({ applicantName: event.target.value })}
-            />
-          </label>
-          <label>
-            Vorgabe E-Mail-Adresse
-            <input
-              type="email"
-              value={preferences.email}
-              onChange={(event) => updatePreferences({ email: event.target.value })}
-            />
-          </label>
-          <label>
-            Vorgabe IBAN
-            <input
-              value={displayIban(preferences.iban)}
-              onChange={(event) => updatePreferences({ iban: readIbanInput(event, displayIban(preferences.iban)) })}
-              autoCapitalize="characters"
-              autoComplete="off"
-            />
-          </label>
-          <label className="donation-waiver-option">
-            <span>Vorgabe Spendenverzicht</span>
-            <input
-              type="checkbox"
-              checked={preferences.donationWaiver}
-              onChange={(event) => updatePreferences({ donationWaiver: event.target.checked })}
-            />
-          </label>
-          <label className="donation-waiver-option">
-            <span>Automatische Belegnummerierung</span>
-            <input
-              type="checkbox"
-              checked={preferences.automaticReceiptNumbering}
-              onChange={(event) => updatePreferences({ automaticReceiptNumbering: event.target.checked })}
-            />
-          </label>
-          <label className="donation-waiver-option">
-            <span>Datum beim Einreichen automatisch einfügen</span>
-            <input type="checkbox" checked={preferences.automaticSignatureDate}
-              onChange={(event) => updatePreferences({ automaticSignatureDate: event.target.checked })} />
-          </label>
-          <label className="donation-waiver-option">
-            <span>Unterschrift einfügen</span>
-            <input type="checkbox" checked={preferences.includeSignature}
-              onChange={(event) => updatePreferences({ includeSignature: event.target.checked })} />
-          </label>
-          <SignatureSettings signature={preferences.signature}
-            disabled={Boolean(preferencesError) || backupActive || Boolean(requestsError)}
-            dateExample={preferences.automaticSignatureDate ? currentDateExample(preferences.dateFormat) : ''}
-            onChange={(signature) => updatePreferences({ signature })} />
-          <p>Die Einstellung gilt für neue Anträge. Bestehende Anträge können sie unten übernehmen.</p>
-          <label>
-            Vorgabe Abrechnungsstelle
-            <select
-              value={preferences.billingOffice}
-              onChange={(event) => updatePreferences({ billingOffice: event.target.value })}
-            >
-              <option value="">Keine Vorgabe</option>
-              {billingOffices.map((office) => (
-                <option key={office} value={office}>{office}</option>
-              ))}
-            </select>
-          </label>
-          <fieldset>
-            <legend>Offene Anträge übernehmen</legend>
-            {requests.filter((request) => request.status === 'open').map((request, index) => (
-              <label key={request.id}>
+            <fieldset className="settings-group">
+              <legend>Vorgaben für neue Anträge</legend>
+              <label>
+                Vorgabe Datumsformat
+                <select
+                  value={preferences.dateFormat}
+                  onChange={(event) => {
+                    if (isDateFormat(event.target.value)) {
+                      updatePreferences({ dateFormat: event.target.value })
+                    } else {
+                      setPreferencesError('Das ausgewählte Datumsformat ist ungültig. Öffne die Einstellungen erneut.')
+                    }
+                  }}
+                >
+                  <option value="german">TT.MM.JJJJ ({currentDateExample('german')})</option>
+                  <option value="iso">JJJJ-MM-TT ({currentDateExample('iso')})</option>
+                </select>
+              </label>
+              <p>Das Datumsformat gilt für neue Anträge. Bestehende Anträge können es unten übernehmen.</p>
+              <label>
+                Vorgabe Name, Vorname
+                <input
+                  value={preferences.applicantName}
+                  onChange={(event) => updatePreferences({ applicantName: event.target.value })}
+                />
+              </label>
+              <label>
+                Vorgabe E-Mail-Adresse
+                <input
+                  type="email"
+                  value={preferences.email}
+                  onChange={(event) => updatePreferences({ email: event.target.value })}
+                />
+              </label>
+              <label>
+                Vorgabe IBAN
+                <input
+                  value={displayIban(preferences.iban)}
+                  onChange={(event) => updatePreferences({ iban: readIbanInput(event, displayIban(preferences.iban)) })}
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                />
+              </label>
+              <label className="switch-row">
+                <span>Vorgabe Spendenverzicht</span>
                 <input
                   type="checkbox"
-                  checked={adoptionIds.includes(request.id)}
-                  onChange={() => toggleRequestAdoption(request.id)}
-                  aria-label="Vorgabe übernehmen"
-                  aria-describedby={`adoption-request-${index}`}
+                  role="switch"
+                  className="switch"
+                  checked={preferences.donationWaiver}
+                  onChange={(event) => updatePreferences({ donationWaiver: event.target.checked })}
                 />
-                <span id={`adoption-request-${index}`}>
-                  {request.billingOffice || 'Bitte Abrechnungsstelle wählen'} · {request.applicantName || 'ohne Namen'} · {index + 1}
-                </span>
               </label>
-            ))}
-          </fieldset>
-          <button type="button" onClick={applyPreferences}>Vorgaben übernehmen</button>
+              <label className="switch-row">
+                <span>Automatische Belegnummerierung</span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  className="switch"
+                  checked={preferences.automaticReceiptNumbering}
+                  onChange={(event) => updatePreferences({ automaticReceiptNumbering: event.target.checked })}
+                />
+              </label>
+              <label>
+                Vorgabe Abrechnungsstelle
+                <select
+                  value={preferences.billingOffice}
+                  onChange={(event) => updatePreferences({ billingOffice: event.target.value })}
+                >
+                  <option value="">Keine Vorgabe</option>
+                  {billingOffices.map((office) => (
+                    <option key={office} value={office}>{office}</option>
+                  ))}
+                </select>
+              </label>
+            </fieldset>
+            <fieldset className="settings-group">
+              <legend>Einreichen</legend>
+              <label className="switch-row">
+                <span>Datum beim Einreichen automatisch einfügen</span>
+                <input type="checkbox" role="switch" className="switch" checked={preferences.automaticSignatureDate}
+                  onChange={(event) => updatePreferences({ automaticSignatureDate: event.target.checked })} />
+              </label>
+              <label className="switch-row">
+                <span>Unterschrift einfügen</span>
+                <input type="checkbox" role="switch" className="switch" checked={preferences.includeSignature}
+                  onChange={(event) => updatePreferences({ includeSignature: event.target.checked })} />
+              </label>
+              <SignatureSettings signature={preferences.signature}
+                disabled={Boolean(preferencesError) || backupActive || Boolean(requestsError) || !preferences.includeSignature}
+                dateExample={preferences.automaticSignatureDate ? currentDateExample(preferences.dateFormat) : ''}
+                onChange={(signature) => updatePreferences({ signature })} />
+              <p>Die Einstellung gilt für neue Anträge. Bestehende Anträge können sie unten übernehmen.</p>
+            </fieldset>
+            <fieldset className="settings-group adoption-list">
+              <legend>Offene Anträge übernehmen</legend>
+              {requests.filter((request) => request.status === 'open').map((request, index) => (
+                <label key={request.id}>
+                  <input
+                    type="checkbox"
+                    checked={adoptionIds.includes(request.id)}
+                    onChange={() => toggleRequestAdoption(request.id)}
+                    aria-label="Vorgabe übernehmen"
+                    aria-describedby={`adoption-request-${index}`}
+                  />
+                  <span id={`adoption-request-${index}`}>
+                    {request.billingOffice || 'Bitte Abrechnungsstelle wählen'} · {request.applicantName || 'ohne Namen'} · {index + 1}
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            <button type="button" onClick={applyPreferences}>Vorgaben übernehmen</button>
           </fieldset>
           <BackupSection
             requests={requests}

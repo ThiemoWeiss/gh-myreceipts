@@ -43,7 +43,7 @@ Mit „Antrag zurückziehen“ wird der Antrag nach Bestätigung wieder bearbeit
 
 ### Einstellungen
 
-Über das Menü gelangst du auf die Seite „Einstellungen“. Unter „Erscheinungsbild“ kannst du zwischen „Systemeinstellung“, „Hell“ und „Dunkel“ wählen. Standard ist die Systemeinstellung; die Änderung gilt sofort für die gesamte App und wird lokal gespeichert.
+Über das Menü gelangst du auf die Seite „Einstellungen“. Die Bereiche „Darstellung“, „Vorgaben für neue Anträge“, „Einreichen“ und „Datensicherung“ fassen zusammengehörige Einstellungen zusammen. Unter „Erscheinungsbild“ kannst du zwischen „Systemeinstellung“, „Hell“ und „Dunkel“ wählen. Standard ist die Systemeinstellung; die Änderung gilt sofort für die gesamte App und wird lokal gespeichert. Schalter zeigen Ein und Aus auch durch ihre Stellung an. Die Auswahl der offenen Anträge zur Übernahme bleibt eine Mehrfachauswahl mit Checkboxen.
 
 Dort werden auch Vorgaben für Name, E-Mail, IBAN, Spendenverzicht und Abrechnungsstelle lokal gespeichert. Wähle offene Anträge aus und übernimm die Vorgaben mit „Vorgaben übernehmen“. Mit „Zurück zum Antrag“ kehrst du zum Formular zurück.
 
@@ -57,7 +57,7 @@ Neue Anträge erhalten die gespeicherten Vorgaben automatisch. Nach der Übernah
 
 Die automatische Belegnummerierung lässt sich dort für neue Anträge ein- oder ausschalten. Für vorhandene Anträge gilt die Änderung erst, wenn du sie auswählst und „Vorgaben übernehmen“ betätigst; dabei werden auch die übrigen Vorgaben übernommen. Bei ausgeschalteter Automatik bleibt die Nummer neuer Belege zunächst leer.
 
-Datum und Unterschrift lassen sich unabhängig voneinander für neue Anträge einstellen. Das automatische Unterschriftsdatum ist zunächst eingeschaltet, die Unterschrift ausgeschaltet. Wähle eine JPG- oder PNG-Datei; die App speichert eine lokal aufbereitete Kopie. Vorhandene PNG-Transparenz bleibt erhalten; ein weißer PNG-Hintergrund wird nicht automatisch entfernt. Bei JPGs lässt eine Überblendung den Formularhintergrund durchscheinen; bei farbigem oder ungleichmäßigem Hintergrund kann das Ergebnis abweichen. Richte die Grafik im Formularausschnitt durch Verschieben oder mit den Versatzfeldern in Millimetern aus und ändere die Größe per Regler oder Prozentwert. Eine neue Grafik übernimmt zunächst die bisherigen Werte. Prüfe die Platzierung und das Aussehen in der PDF-Vorschau.
+Datum und Unterschrift lassen sich unabhängig voneinander für neue Anträge einstellen. Das automatische Unterschriftsdatum ist zunächst eingeschaltet, die Unterschrift ausgeschaltet. Ist „Unterschrift einfügen“ ausgeschaltet, sind die Signaturdetails inaktiv; eine bereits gespeicherte Grafik bleibt erhalten. Schalte die Funktion ein und wähle eine JPG- oder PNG-Datei; die App speichert eine lokal aufbereitete Kopie. Vorhandene PNG-Transparenz bleibt erhalten; ein weißer PNG-Hintergrund wird nicht automatisch entfernt. Bei JPGs lässt eine Überblendung den Formularhintergrund durchscheinen; bei farbigem oder ungleichmäßigem Hintergrund kann das Ergebnis abweichen. Richte die Grafik im Formularausschnitt durch Verschieben oder mit den Versatzfeldern in Millimetern aus und ändere die Größe per Regler oder Prozentwert. Eine neue Grafik übernimmt zunächst die bisherigen Werte. Prüfe die Platzierung und das Aussehen in der PDF-Vorschau.
 
 Übernimm Änderungen bei Bedarf für ausgewählte offene Anträge. Andere offene Anträge behalten ihre bisherige Grafik und ihre Einstellungen; eingereichte PDFs bleiben unverändert. Das Entfernen der Vorgabe entfernt keine Kopien aus Anträgen oder gespeicherten PDFs. Bei fehlender oder nicht lesbarer Grafik fragt die App vor dem Einreichen, ob du ohne Unterschrift fortfahren möchtest.
 
@@ -80,6 +80,10 @@ Du kannst beim Export wählen, ob lokale Unterschriftsgrafiken in der Sicherung 
 Ein kurzer Test auf einem iPhone SE mit iOS 27.2.1 zeigte laut Benutzer keine relevanten Abweichungen. Eine umfassende Prüfung auf iPhone und iPad steht noch aus.
 
 Sicherungen aus früheren unterstützten Versionen bleiben importierbar. Fehlen die neuen Einstellungen, gelten zunächst das Datumsformat `TT.MM.JJJJ` und aufgeklappte Bereiche. Fehlt das Erscheinungsbild, gilt die Systemeinstellung; bei Sicherungen aus Version 0.4.0 ist auch die automatische Belegnummerierung zunächst aktiviert. Für frühere eingereichte Anträge wird kein nachträgliches Unterschriftsdatum angenommen. Neue Sicherungen können von älteren App-Versionen nicht importiert werden.
+
+### Zum Startbildschirm hinzufügen
+
+Öffne die veröffentlichte App im Browser. Unter Android findest du im Browsermenü je nach Browser „Installieren“ oder „Zum Startbildschirm hinzufügen“. Auf iPhone und iPad kannst du in Safari über „Teilen“ und „Zum Home-Bildschirm“ eine Verknüpfung anlegen. Bezeichnungen und Ablauf hängen von Browser und Betriebssystem ab. Die neue Startbildschirm-Einbindung wurde noch nicht auf Android oder Apple-Geräten geprüft. Offline-Nutzung ist derzeit nicht eingerichtet.
 
 
 ## Development
