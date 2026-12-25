@@ -2046,6 +2046,28 @@ test('shows and applies applicant preferences to selected open requests', () => 
   expect((screen.getByLabelText('E-Mail-Adresse') as HTMLInputElement).value).toBe('erika@example.test')
 })
 
+test('enables preference adoption only while an open request is selected', () => {
+  render(<App />)
+  navigate('Einstellungen')
+  const group = screen.getByRole('group', { name: 'Offene Anträge übernehmen' })
+  const apply = within(group).getByRole('button', { name: 'Vorgaben übernehmen' }) as HTMLButtonElement
+  const choice = within(group).getByRole('checkbox', { name: 'Vorgabe übernehmen' })
+  expect(apply.disabled).toBe(true)
+  fireEvent.click(choice)
+  expect(apply.disabled).toBe(false)
+  fireEvent.click(choice)
+  expect(apply.disabled).toBe(true)
+})
+
+test('disables preference adoption when there are no open requests', () => {
+  saveRequests([{ ...createOpenRequest(), status: 'submitted' }])
+  render(<App />)
+  navigate('Einstellungen')
+  const group = screen.getByRole('group', { name: 'Offene Anträge übernehmen' })
+  expect(within(group).queryByRole('checkbox')).toBeNull()
+  expect((within(group).getByRole('button', { name: 'Vorgaben übernehmen' }) as HTMLButtonElement).disabled).toBe(true)
+})
+
 test('invalidates an existing PDF preview after applying preferences', async () => {
   render(<App />)
   fireEvent.change(screen.getByLabelText('Name, Vorname'), { target: { value: 'Erika Muster' } })

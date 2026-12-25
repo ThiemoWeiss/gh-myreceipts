@@ -1351,8 +1351,11 @@ export default function App() {
                   </span>
                 </label>
               ))}
+              <button type="button" onClick={applyPreferences}
+                disabled={!openRequests.some((request) => adoptionIds.includes(request.id))}>
+                Vorgaben übernehmen
+              </button>
             </fieldset>
-            <button type="button" onClick={applyPreferences}>Vorgaben übernehmen</button>
           </fieldset>
         </section>
       ) : backupOpen ? (

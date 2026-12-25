@@ -45,7 +45,7 @@ Mit „Antrag zurückziehen“ wird der Antrag nach Bestätigung wieder bearbeit
 
 Über das Menü gelangst du auf die Seite „Einstellungen“. Die Bereiche „Darstellung“, „Vorgaben für neue Anträge“ und „Einreichen“ fassen zusammengehörige Einstellungen zusammen; die Datensicherung hat einen eigenen Menüpunkt. Unter „Erscheinungsbild“ kannst du zwischen „Systemeinstellung“, „Hell“ und „Dunkel“ wählen. Standard ist die Systemeinstellung; die Änderung gilt sofort für die gesamte App und wird lokal gespeichert. Schalter zeigen Ein und Aus auch durch ihre Stellung an. Die Auswahl der offenen Anträge zur Übernahme bleibt eine Mehrfachauswahl mit Checkboxen.
 
-Dort werden auch Vorgaben für Name, E-Mail, IBAN, Spendenverzicht und Abrechnungsstelle lokal gespeichert. Wähle offene Anträge aus und übernimm die Vorgaben mit „Vorgaben übernehmen“. Über das Menü kehrst du zum Formular zurück.
+Dort werden auch Vorgaben für Name, E-Mail, IBAN, Spendenverzicht und Abrechnungsstelle lokal gespeichert. Wähle im Bereich „Offene Anträge übernehmen“ mindestens einen Antrag aus und übernimm die Vorgaben mit „Vorgaben übernehmen“. Ohne Auswahl ist der Button inaktiv. Über das Menü kehrst du zum Formular zurück.
 
 Mit der Diskette unter „Antragsdaten“ kannst du diese fünf Angaben aus einem offenen oder eingereichten Antrag nach Bestätigung als Vorgaben speichern. Auch leere Felder ersetzen vorhandene Vorgaben. Andere Einstellungen und bereits vorhandene Anträge bleiben dabei unverändert; offene Anträge kannst du bei Bedarf anschließend in den Einstellungen auswählen und die Vorgaben übernehmen. Ein gespeicherter eingereichter Antrag und sein PDF werden nicht verändert.
 
