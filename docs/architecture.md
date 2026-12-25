@@ -40,7 +40,7 @@ The app stores a locally normalized JPG or PNG signature copy in settings and re
 
 These are responsibilities, not selected libraries or a required code structure:
 
-- **Interface:** request editing, preferences, language selection, submission, and backup controls.
+- **Interface:** request editing, preferences, language selection, submission, backup controls, and topic-based user help.
 - **Request logic:** receipt limits, required fields, numbering starting over for each request, totals, and request status transitions.
 - **Local persistence:** settings, requests, and an optional copied signature. Not required in the first milestone.
 - **PDF generation:** produce a locally generated document resembling the provided form.
@@ -48,6 +48,8 @@ These are responsibilities, not selected libraries or a required code structure:
 - **Delivery and checks:** source control, build, automated tests, PR reporting, and HTTPS deployment.
 
 No backend or electronic delivery service is part of the current proposal.
+
+The in-app help renders the German user guide from the README at build time, using its `Bedienung` and `Development` headings to delimit the guide and its level-three headings for collapsible topics. Missing delimiters produce an explicit error. The bundled help makes no separate request for its content; this does not add offline support to the app.
 
 ## 5. Main flows
 

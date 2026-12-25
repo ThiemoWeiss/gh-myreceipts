@@ -53,7 +53,7 @@ The user reports successful manual testing of the version 0.8.1 receipt-entry an
 - Add, edit, and delete receipt entries, with a maximum of ten entries per request. A backup merge may temporarily exceed this limit; adding receipts and generating a PDF remain blocked until the count is reduced.
 - Add receipts from the section heading, initializing each new receipt with the current local date. Insert date separators while entering digits, and select zero amounts for replacement.
 - Suggest unique descriptions from locally stored submitted requests while editing an open request. Filter case-insensitively by prefix or substring, including an existing description on focus; allow disabling suggestions in settings. Default to prefix matching with suggestions enabled.
-- Navigate between open requests, submitted requests, settings, and backup through the app menu. Provide disabled placeholders for contact, legal notice, and about; confirm deletion of an open request using the trash control next to its office.
+- Navigate between open requests, submitted requests, settings, backup, and the topic-based help through the app menu. Provide disabled placeholders for contact, legal notice, and about; confirm deletion of an open request using the trash control next to its office.
 - Group applicant details and receipts in independently collapsible sections; keep the receipt total visible when collapsed.
 - Require a receipt number, date, description, and amount for each entered receipt.
 - Calculate the total automatically. Accept positive, negative, and zero amounts with two decimal places.
