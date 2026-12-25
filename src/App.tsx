@@ -4,6 +4,7 @@ import { createReimbursementPdf, validateSignature } from './pdf'
 import { BackupSection } from './BackupSection'
 import { SignatureSettings } from './SignatureSettings'
 import { SubmittedRequestList } from './SubmittedRequestList'
+import { ReceiptDescriptionInput } from './ReceiptDescriptionInput'
 import { currentDateExample, formatDate, formatDateInput, isDateFormat, isValidDate } from './dateFormat'
 import { displayIban, formatIbanInput, isValidIban } from './iban'
 import type { DateFormat } from './dateFormat'
@@ -1036,16 +1037,14 @@ export default function App() {
               })}
             />
           </label>
-          <label>
-            Beschreibung
-            <input
-              value={receipt.description}
-              disabled={activeRequest.status === 'submitted' || submissionBusy}
-              onChange={(event) => updateActiveReceipt(receipt.id, {
-                description: event.target.value,
-              })}
-            />
-          </label>
+          <ReceiptDescriptionInput
+            value={receipt.description}
+            disabled={activeRequest.status === 'submitted' || submissionBusy}
+            enabled={preferences.receiptSuggestions && !preferencesError}
+            match={preferences.receiptSuggestionMatch}
+            requests={requests}
+            onChange={(description) => updateActiveReceipt(receipt.id, { description })}
+          />
           <div className="receipt-amount-entry">
           <label>
             Betrag
@@ -1239,6 +1238,26 @@ export default function App() {
                 disabled={Boolean(preferencesError) || backupActive}
                 onChange={(event) => updatePreferences({ receiptsInitiallyOpen: event.target.checked })}
               />
+            </label>
+            <label className="switch-row">
+              <span>Belegtexte vorschlagen</span>
+              <input type="checkbox" role="switch" className="switch" checked={preferences.receiptSuggestions}
+                onChange={(event) => updatePreferences({ receiptSuggestions: event.target.checked })} />
+            </label>
+            <label>
+              Belegtexte suchen
+              <select value={preferences.receiptSuggestionMatch} disabled={!preferences.receiptSuggestions}
+                onChange={(event) => {
+                  const value = event.target.value
+                  if (value === 'starts' || value === 'contains') {
+                    updatePreferences({ receiptSuggestionMatch: value })
+                  } else {
+                    setPreferencesError('Die ausgewählte Belegtextsuche ist ungültig. Öffne die Einstellungen erneut.')
+                  }
+                }}>
+                <option value="starts">Belegtext startet mit Zeichenfolge</option>
+                <option value="contains">Belegtext enthält Zeichenfolge</option>
+              </select>
             </label>
           </fieldset>
           <fieldset className="configuration-fields" disabled={Boolean(preferencesError) || backupActive || Boolean(requestsError)}>

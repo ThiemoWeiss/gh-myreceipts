@@ -14,6 +14,22 @@ beforeEach(() => {
 })
 
 describe('preferences', () => {
+  test('migrates suggestion defaults, validates options and compares saved changes', () => {
+    localStorage.setItem('gh-myreceipts.preferences.v1', '{}')
+    const defaults = loadPreferences()
+    expect(defaults).toMatchObject({ receiptSuggestions: true, receiptSuggestionMatch: 'starts' })
+    const changed = { ...defaults, receiptSuggestions: false, receiptSuggestionMatch: 'contains' as const }
+    expect(preferencesEqual(defaults, changed)).toBe(false)
+    expect(preferencesEqual(defaults, { ...defaults, receiptSuggestions: false })).toBe(false)
+    expect(preferencesEqual(defaults, { ...defaults, receiptSuggestionMatch: 'contains' })).toBe(false)
+    savePreferences(changed)
+    expect(loadPreferences()).toEqual(changed)
+    for (const invalid of [{ receiptSuggestions: 'yes' }, { receiptSuggestionMatch: 'other' }]) {
+      localStorage.setItem('gh-myreceipts.preferences.v1', JSON.stringify(invalid))
+      expect(() => loadPreferences()).toThrow()
+    }
+  })
+
   test('compares signature settings by value regardless of property order', () => {
     const signature = { png: 'iVBORw0KGgo=', offsetX: 2, offsetY: -1, scale: 100 }
     const preferences = { ...createDefaultPreferences(), signature }
