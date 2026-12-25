@@ -29,7 +29,7 @@ describe('preferences', () => {
     })
   })
 
-  test('applies date and signature options only to selected open requests', () => {
+  test('does not copy submission settings when applying request defaults', () => {
     const first = createOpenRequest()
     const second = createOpenRequest()
     const submitted = { ...createOpenRequest(), status: 'submitted' as const }
@@ -43,12 +43,12 @@ describe('preferences', () => {
       [first, second, submitted], [first.id, submitted.id], preferences,
     )
 
-    expect(updated[0]).toMatchObject({ automaticSignatureDate: false, includeSignature: true })
+    expect(updated[0]).toMatchObject({ automaticSignatureDate: true, includeSignature: false })
     expect(updated[1]).toEqual(second)
     expect(updated[2]).toEqual(submitted)
   })
 
-  test('keeps the previous signature on requests that do not adopt new preferences', () => {
+  test('keeps existing signature data unchanged when applying request defaults', () => {
     const oldSignature = { jpeg: '/9j/2Q==', offsetX: 2, offsetY: -1, scale: 100 }
     const newSignature = { jpeg: '/9j/AA==', offsetX: 3, offsetY: 4, scale: 80 }
     const first = { ...createOpenRequest(), signature: oldSignature }
@@ -57,7 +57,7 @@ describe('preferences', () => {
       ...createDefaultPreferences(), signature: newSignature,
     })
 
-    expect(updated[0].signature).toEqual(newSignature)
+    expect(updated[0].signature).toEqual(oldSignature)
     expect(updated[1].signature).toEqual(oldSignature)
   })
 

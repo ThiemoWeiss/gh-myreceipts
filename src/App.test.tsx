@@ -47,10 +47,127 @@ afterEach(() => {
   Reflect.deleteProperty(HTMLDialogElement.prototype, 'close')
 })
 
-function navigate(page: 'Offene Anträge' | 'Eingereichte Anträge' | 'Einstellungen') {
+function navigate(page: 'Offene Anträge' | 'Eingereichte Anträge' | 'Einstellungen' | 'Datensicherung') {
   fireEvent.click(screen.getByRole('button', { name: 'Menü' }))
   fireEvent.click(screen.getByRole('button', { name: page }))
 }
+
+test('uses current submission settings for an existing open request preview and submission', async () => {
+  const signature = { jpeg: '/9j/2Q==', offsetX: 2, offsetY: -1, scale: 80 }
+  savePreferences({ ...createDefaultPreferences(), automaticSignatureDate: false, includeSignature: true, signature })
+  saveRequests([{
+    ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Test', donationWaiver: true,
+    automaticSignatureDate: true, includeSignature: false,
+    receipts: [{ id: 'one', number: '1', date: '21.12.2026', description: 'Test', amount: '1,00' }],
+  }])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+  const dialog = await screen.findByRole('dialog', { name: 'PDF-Vorschau' })
+  expect(vi.mocked(createReimbursementPdf).mock.calls[0][1]).toMatchObject({ signatureDate: '', signature })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Vorschau schließen' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Einreichen' }))
+  await waitFor(() => expect(loadRequests()[0].submittedPdf).not.toBeNull())
+  expect(loadRequests()[0]).toMatchObject({ automaticSignatureDate: false, includeSignature: true, signature })
+  expect(vi.mocked(createReimbursementPdf).mock.calls[1][1]).toMatchObject({ signatureDate: '', signature })
+})
+
+test('uses current settings instead of stored per-request signature options when submitting', async () => {
+  const signature = { jpeg: '/9j/2Q==', offsetX: 2, offsetY: -1, scale: 80 }
+  savePreferences({ ...createDefaultPreferences(), automaticSignatureDate: false, includeSignature: true, signature })
+  saveRequests([{
+    ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Test', donationWaiver: true,
+    automaticSignatureDate: true, includeSignature: false,
+    receipts: [{ id: 'one', number: '1', date: '21.12.2026', description: 'Test', amount: '1,00' }],
+  }])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Einreichen' }))
+  await waitFor(() => expect(loadRequests()[0].submittedPdf).not.toBeNull())
+  expect(loadRequests()[0]).toMatchObject({ automaticSignatureDate: false, includeSignature: true, signature })
+  expect(vi.mocked(createReimbursementPdf).mock.calls[0][1]).toMatchObject({ signatureDate: '', signature })
+})
+
+test('does not preview or submit with fallback settings when preferences are unreadable', () => {
+  localStorage.setItem('gh-myreceipts.preferences.v1', '{invalid')
+  saveRequests([{
+    ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Test', donationWaiver: true,
+    receipts: [{ id: 'one', number: '1', date: '21.12.2026', description: 'Test', amount: '1,00' }],
+  }])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+  expect(createReimbursementPdf).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Einreichen' }))
+  expect(loadRequests()[0].status).toBe('open')
+  expect(screen.getAllByRole('alert').some((alert) =>
+    alert.textContent?.includes('Einreichungseinstellungen'))).toBe(true)
+})
+
+test('withdrawal removes the submission date and signature and resubmits without an old-date prompt', async () => {
+  const signature = { jpeg: '/9j/2Q==', offsetX: 2, offsetY: -1, scale: 80 }
+  savePreferences({ ...createDefaultPreferences(), signature })
+  saveRequests([{
+    ...createOpenRequest(), status: 'submitted', submittedPdf: 'JVBERi0x', submittedDate: '2025-01-02',
+    billingOffice: 'GH AA', applicantName: 'Test', donationWaiver: true,
+    signature, signatureDate: '2025-01-02', signatureIncluded: true, includeSignature: true,
+    receipts: [{ id: 'one', number: '1', date: '21.12.2026', description: 'Test', amount: '1,00' }],
+  }])
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  render(<App />)
+  navigate('Eingereichte Anträge')
+  fireEvent.click(screen.getByText('GH AA (1)'))
+  fireEvent.click(screen.getByRole('button', { name: 'Test' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Antrag zurückziehen' }))
+  expect(loadRequests()[0]).toMatchObject({
+    status: 'open', submittedPdf: null, submittedDate: null,
+    signatureDate: null, signature: null, signatureIncluded: null,
+  })
+  expect(loadPreferences().signature).toEqual(signature)
+  fireEvent.click(screen.getByRole('button', { name: 'Einreichen' }))
+  await waitFor(() => expect(loadRequests()[0].submittedPdf).not.toBeNull())
+  expect(confirm).toHaveBeenCalledTimes(1)
+  expect(loadRequests()[0].signatureDate).toBe(currentDateExample('iso'))
+})
+
+test('requires a PDF preview to be closed before continuing with the form', async () => {
+  saveRequests([{
+    ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Test', donationWaiver: true,
+    receipts: [{ id: 'one', number: '1', date: '21.12.2026', description: 'Test', amount: '1,00' }],
+  }])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+  const dialog = await screen.findByRole('dialog', { name: 'PDF-Vorschau' })
+  expect(dialog.hasAttribute('open')).toBe(true)
+  expect(within(dialog).getByTitle('PDF-Vorschau')).toBeTruthy()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Vorschau schließen' }))
+  expect(screen.queryByRole('dialog', { name: 'PDF-Vorschau' })).toBeNull()
+  expect(screen.getByLabelText('Name, Vorname')).toBeTruthy()
+})
+
+test.each(['cancel', 'keydown'] as const)('closes the preview on %s and releases its temporary PDF', async (eventType) => {
+  saveRequests([{
+    ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Test', donationWaiver: true,
+    receipts: [{ id: 'one', number: '1', date: '21.12.2026', description: 'Test', amount: '1,00' }],
+  }])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+  const dialog = await screen.findByRole('dialog', { name: 'PDF-Vorschau' })
+  if (eventType === 'cancel') fireEvent(dialog, new Event('cancel', { cancelable: true }))
+  else fireEvent.keyDown(within(dialog).getByRole('button', { name: 'Vorschau schließen' }), { key: 'Escape' })
+  expect(screen.queryByRole('dialog', { name: 'PDF-Vorschau' })).toBeNull()
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:reimbursement-preview')
+})
+
+test('shows backup as a separate menu page without a return button in settings', () => {
+  render(<App />)
+  navigate('Einstellungen')
+  expect(screen.queryByRole('button', { name: 'Zurück zum Antrag' })).toBeNull()
+  expect(screen.queryByRole('heading', { name: 'Datensicherung' })).toBeNull()
+  navigate('Datensicherung')
+  expect(screen.getByRole('heading', { name: 'Datensicherung', level: 1 })).toBeTruthy()
+  expect(screen.getByLabelText('Sicherungsdatei auswählen')).toBeTruthy()
+  expect(screen.queryByLabelText('Vorgabe Name, Vorname')).toBeNull()
+  navigate('Offene Anträge')
+  expect(screen.getByLabelText('Name, Vorname')).toBeTruthy()
+})
 
 test('saves the current open request as defaults only after confirmation', () => {
   const preferences = {
@@ -211,7 +328,7 @@ test('formats both IBAN fields and checks the IBAN on submission without alterin
   const defaultIban = screen.getByLabelText('Vorgabe IBAN') as HTMLInputElement
   fireEvent.change(defaultIban, { target: { value: 'de36000000000000000000' } })
   expect(defaultIban.value).toBe('DE36 0000 0000 0000 0000 00')
-  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  navigate('Offene Anträge')
   fireEvent.click(screen.getByRole('button', { name: 'Einreichen' }))
   await waitFor(() => expect(loadRequests()[0].status).toBe('submitted'))
 })
@@ -228,6 +345,7 @@ test('displays and prints an existing unformatted IBAN without rewriting stored 
   fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
   await waitFor(() => expect(createReimbursementPdf).toHaveBeenCalled())
   expect(vi.mocked(createReimbursementPdf).mock.calls[0][1].iban).toBe('DE36 0000 0000 0000 0000 00')
+  fireEvent.click(await screen.findByRole('button', { name: 'Vorschau schließen' }))
   navigate('Einstellungen')
   expect((screen.getByLabelText('Vorgabe IBAN') as HTMLInputElement).value).toBe('DE36 0000 0000 0000 0000 00')
   expect(loadRequests()[0].iban).toBe(iban)
@@ -246,19 +364,55 @@ test('previews and stores the optional applicant signature date on submission', 
   expect(vi.mocked(createReimbursementPdf).mock.calls[0][1]).toMatchObject({
     signatureDate: currentDateExample('german'),
   })
+  fireEvent.click(await screen.findByRole('button', { name: 'Vorschau schließen' }))
   fireEvent.click(screen.getByRole('button', { name: 'Einreichen' }))
   await waitFor(() => expect(loadRequests()[0].status).toBe('submitted'))
   expect(loadRequests()[0]).toMatchObject({ signatureDate: currentDateExample('iso') })
 })
 
+test('disables signature details when signature insertion is off without losing the saved graphic', () => {
+  const signature = { jpeg: '/9j/2Q==', offsetX: 2, offsetY: -1, scale: 80 }
+  savePreferences({ ...createDefaultPreferences(), signature })
+  render(<App />)
+  navigate('Einstellungen')
+
+  const insertSignature = screen.getByRole('switch', { name: 'Unterschrift beim Einreichen einfügen' })
+  const imageInput = screen.getByLabelText('JPG- oder PNG-Unterschrift auswählen') as HTMLInputElement
+  const offset = screen.getByLabelText('Horizontaler Versatz (mm)') as HTMLInputElement
+  const remove = screen.getByRole('button', { name: 'Unterschriftsvorgabe entfernen' }) as HTMLButtonElement
+  expect(imageInput.disabled).toBe(true)
+  expect(offset.disabled).toBe(true)
+  expect(remove.disabled).toBe(true)
+
+  fireEvent.click(insertSignature)
+  expect(imageInput.disabled).toBe(false)
+  expect(offset.disabled).toBe(false)
+  expect(remove.disabled).toBe(false)
+  fireEvent.click(insertSignature)
+  expect(imageInput.disabled).toBe(true)
+  expect(loadPreferences().signature).toEqual(signature)
+})
+
+test('uses switches for immediate settings but checkboxes for staged request selection', () => {
+  saveRequests([{ ...createOpenRequest(), billingOffice: 'GH AA' }])
+  render(<App />)
+  navigate('Einstellungen')
+
+  expect(screen.getByRole('switch', { name: 'Automatische Belegnummerierung' })).toBeTruthy()
+  expect(screen.getByRole('checkbox', { name: 'Vorgabe übernehmen' })).toBeTruthy()
+  navigate('Datensicherung')
+  expect(screen.getByRole('switch', { name: 'Unterschriftsgrafiken in Sicherung aufnehmen' })).toBeTruthy()
+})
+
 test('allows enabling signature and choosing whether to include it in a backup', () => {
   render(<App />)
   navigate('Einstellungen')
-  expect((screen.getByRole('checkbox', { name: 'Datum beim Einreichen automatisch einfügen' }) as HTMLInputElement).checked).toBe(true)
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Unterschrift einfügen' }))
-  expect((screen.getByRole('checkbox', { name: 'Unterschrift einfügen' }) as HTMLInputElement).checked).toBe(true)
+  expect((screen.getByRole('switch', { name: 'Datum beim Einreichen automatisch einfügen' }) as HTMLInputElement).checked).toBe(true)
+  fireEvent.click(screen.getByRole('switch', { name: 'Unterschrift beim Einreichen einfügen' }))
+  expect((screen.getByRole('switch', { name: 'Unterschrift beim Einreichen einfügen' }) as HTMLInputElement).checked).toBe(true)
   expect(screen.getByLabelText('JPG- oder PNG-Unterschrift auswählen')).toBeTruthy()
-  expect((screen.getByRole('checkbox', { name: 'Unterschriftsgrafiken in Sicherung aufnehmen' }) as HTMLInputElement).checked).toBe(false)
+  navigate('Datensicherung')
+  expect((screen.getByRole('switch', { name: 'Unterschriftsgrafiken in Sicherung aufnehmen' }) as HTMLInputElement).checked).toBe(false)
 })
 
 test.each([
@@ -308,6 +462,7 @@ test('stores a selected PNG without flattening its transparency', async () => {
 test('allows negative signature offsets and prevents native image dragging', () => {
   savePreferences({
     ...createDefaultPreferences(),
+    includeSignature: true,
     signature: { jpeg: '/9j/2Q==', offsetX: 0, offsetY: 0, scale: 100 },
   })
   render(<App />)
@@ -336,6 +491,7 @@ test('does not start dragging a signature while settings are disabled', () => {
 })
 
 test('warns before submitting without a missing signature and allows cancellation', async () => {
+  savePreferences({ ...createDefaultPreferences(), includeSignature: true })
   const request = {
     ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Test', donationWaiver: true,
     includeSignature: true,
@@ -354,6 +510,10 @@ test('warns before submitting without a missing signature and allows cancellatio
 })
 
 test('allows submission without an unreadable signature after warning', async () => {
+  savePreferences({
+    ...createDefaultPreferences(), includeSignature: true,
+    signature: { jpeg: 'broken', offsetX: 0, offsetY: 0, scale: 100 },
+  })
   const request = {
     ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Test', donationWaiver: true,
     includeSignature: true, signature: { jpeg: 'broken', offsetX: 0, offsetY: 0, scale: 100 },
@@ -372,6 +532,7 @@ test('allows submission without an unreadable signature after warning', async ()
 
 test('records when a selected signature is included in the submitted PDF', async () => {
   const signature = { jpeg: '/9j/2Q==', offsetX: 2, offsetY: -1, scale: 80 }
+  savePreferences({ ...createDefaultPreferences(), includeSignature: true, signature })
   saveRequests([{
     ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Test', donationWaiver: true,
     includeSignature: true, signature,
@@ -400,7 +561,8 @@ test.each([false, true])('asks whether to update an earlier applicant date: %s',
   expect(loadRequests()[0].signatureDate).toBe(update ? currentDateExample('iso') : '2025-01-02')
 })
 
-test('omits the applicant date when the request setting is disabled', async () => {
+test('omits the applicant date when the current setting is disabled', async () => {
+  savePreferences({ ...createDefaultPreferences(), automaticSignatureDate: false })
   saveRequests([{
     ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Test', donationWaiver: true,
     automaticSignatureDate: false,
@@ -431,9 +593,9 @@ test('applies independent section defaults after settings and on startup, but no
   const { unmount } = render(<App />)
   fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH AA' } })
   navigate('Einstellungen')
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Antragsdaten standardmäßig aufgeklappt' }))
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Belege standardmäßig aufgeklappt' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  fireEvent.click(screen.getByRole('switch', { name: 'Antragsdaten standardmäßig aufgeklappt' }))
+  fireEvent.click(screen.getByRole('switch', { name: 'Belege standardmäßig aufgeklappt' }))
+  navigate('Offene Anträge')
   expect(screen.getByRole('button', { name: 'Antragsdaten' }).getAttribute('aria-expanded')).toBe('false')
   const receipts = screen.getByRole('button', { name: /Belege.*Gesamtbetrag/ })
   expect(receipts.textContent).toMatch(/Belege\s*Gesamtbetrag:/)
@@ -464,10 +626,10 @@ test('shows date examples, applies the selected format to selected requests, and
   expect(format.options[1].textContent).toMatch(/\d{4}-\d{2}-\d{2}/)
   fireEvent.change(format, { target: { value: 'iso' } })
   fireEvent.change(screen.getByLabelText('Vorgabe Name, Vorname'), { target: { value: 'Test' } })
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Vorgabe Spendenverzicht' }))
+  fireEvent.click(screen.getByRole('switch', { name: 'Vorgabe Spendenverzicht' }))
   fireEvent.click(screen.getAllByRole('checkbox', { name: 'Vorgabe übernehmen' })[0])
   fireEvent.click(screen.getByRole('button', { name: 'Vorgaben übernehmen' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  navigate('Offene Anträge')
   expect(screen.getByRole('button', { name: /Beleg 1 2024-02-29/ })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
   await waitFor(() => expect(createReimbursementPdf).toHaveBeenCalled())
@@ -770,19 +932,20 @@ test('submits a valid request, retains its PDF, prints it and allows withdrawal 
   expect(screen.getByRole('heading', { name: 'Eingereichte Anträge' })).toBeTruthy()
   const requestButton = screen.getByRole('button', { name: 'Testperson' })
   expect(requestButton.getAttribute('aria-expanded')).toBe('true')
-  const requestRow = requestButton.closest('article')!
-  expect(within(requestRow).getByTitle('PDF-Vorschau')).toBe(preview)
   const print = vi.spyOn(preview.contentWindow!, 'print').mockImplementation(() => {})
   vi.spyOn(preview.contentWindow!, 'focus').mockImplementation(() => {})
   fireEvent.load(preview)
   expect(print).toHaveBeenCalledOnce()
+  fireEvent.click(screen.getByRole('button', { name: 'Vorschau schließen' }))
   fireEvent.click(requestButton)
   expect(screen.queryByTitle('PDF-Vorschau')).toBeNull()
   fireEvent.click(requestButton)
-  const reopened = within(requestRow).getByTitle('PDF-Vorschau') as HTMLIFrameElement
+  fireEvent.click(screen.getByRole('button', { name: 'Eingereichtes PDF anzeigen' }))
+  const reopened = screen.getByTitle('PDF-Vorschau') as HTMLIFrameElement
   const reopenedPrint = vi.spyOn(reopened.contentWindow!, 'print').mockImplementation(() => {})
   fireEvent.load(reopened)
   expect(reopenedPrint).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Vorschau schließen' }))
   const group = screen.getByText('GH NÖ (1)').closest('details')!
   fireEvent.click(within(group).getByText('GH NÖ (1)'))
   expect(group.open).toBe(false)
@@ -817,7 +980,7 @@ test('lets the user keep a submitted status if PDF generation fails and retry la
   fireEvent.click(within(group).getByRole('button', { name: 'GH AA · Test' }))
   fireEvent.click(screen.getByRole('button', { name: 'PDF erneut erzeugen und drucken' }))
   await waitFor(() => expect(loadRequests()[0].submittedPdf).toBe('JVBERi0x'))
-  expect(within(group).getByTitle('PDF-Vorschau')).toBeTruthy()
+  expect(screen.getByTitle('PDF-Vorschau')).toBeTruthy()
   expect(loadRequests()[0].submittedDate).toBe(submittedDate)
 })
 
@@ -946,7 +1109,7 @@ test('preserves a stored submitted PDF across reload without regenerating or aut
   expect(createReimbursementPdf).not.toHaveBeenCalled()
 })
 
-test('keeps PDF previews with their own submitted requests when switching between them', () => {
+test('closes a submitted PDF preview before switching to another request', () => {
   const first = { ...createOpenRequest(), status: 'submitted' as const, submittedPdf: 'JVBERi0x', billingOffice: 'GH AA', applicantName: 'Erster' }
   const second = { ...createOpenRequest(), status: 'submitted' as const, submittedPdf: 'JVBERi0y', billingOffice: 'GH AA', applicantName: 'Zweiter' }
   saveRequests([first, second])
@@ -957,11 +1120,13 @@ test('keeps PDF previews with their own submitted requests when switching betwee
   const secondButton = screen.getByRole('button', { name: 'Zweiter' })
   fireEvent.click(firstButton)
   fireEvent.click(screen.getByRole('button', { name: 'Eingereichtes PDF anzeigen' }))
-  expect(within(firstButton.closest('article')!).getByTitle('PDF-Vorschau')).toBeTruthy()
+  expect(screen.getByTitle('PDF-Vorschau')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Vorschau schließen' }))
   fireEvent.click(secondButton)
   expect(screen.queryByTitle('PDF-Vorschau')).toBeNull()
   fireEvent.click(firstButton)
-  expect(within(firstButton.closest('article')!).getByTitle('PDF-Vorschau')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Eingereichtes PDF anzeigen' }))
+  expect(screen.getByTitle('PDF-Vorschau')).toBeTruthy()
   expect(createReimbursementPdf).not.toHaveBeenCalled()
 })
 
@@ -1044,7 +1209,7 @@ test('does not overwrite preferences changed in another tab when changing appear
 
 test('does not export an appearance changed in another tab', () => {
   render(<App />)
-  navigate('Einstellungen')
+  navigate('Datensicherung')
   savePreferences({ ...createDefaultPreferences(), appearance: 'dark' })
   fireEvent.click(screen.getByRole('button', { name: 'Sicherung exportieren' }))
   expect(screen.getByRole('alert').textContent).toContain('zwischenzeitlich geändert')
@@ -1055,18 +1220,19 @@ test('applies restored appearance when a backup restores missing settings', asyn
   const preferences = { ...createDefaultPreferences(), appearance: 'dark' as const }
   const imported = { ...createOpenRequest(), billingOffice: 'GH AA' }
   render(<App />)
-  navigate('Einstellungen')
+  navigate('Datensicherung')
   const file = new File([serializeBackup(preferences, [imported])], 'backup.json')
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   expect((await screen.findByRole('status')).textContent).toContain('Vorgaben wurden übernommen')
   await waitFor(() => expect(document.documentElement.dataset.appearance).toBe('dark'))
+  navigate('Einstellungen')
   expect((screen.getByLabelText('Erscheinungsbild') as HTMLSelectElement).value).toBe('dark')
 })
 
 test('offers a local backup with a warning about sensitive and synchronized files', () => {
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
   render(<App />)
-  navigate('Einstellungen')
+  navigate('Datensicherung')
   expect(screen.getByText(/Cloud-Synchronisierung/)).toBeTruthy()
   expect(screen.getByText(/Browserdaten können verloren gehen/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Sicherung exportieren' }))
@@ -1077,7 +1243,7 @@ test('offers a local backup with a warning about sensitive and synchronized file
 
 test('does not export stale settings changed in another tab', () => {
   render(<App />)
-  navigate('Einstellungen')
+  navigate('Datensicherung')
   savePreferences({ ...createDefaultPreferences(), applicantName: 'Neue Vorgabe' })
   fireEvent.click(screen.getByRole('button', { name: 'Sicherung exportieren' }))
   expect(screen.getByRole('alert').textContent).toContain('zwischenzeitlich geändert')
@@ -1099,7 +1265,7 @@ test('asks before merging an imported request and blocks PDFs with more than ten
   }
   saveRequests([existing])
   render(<App />)
-  navigate('Einstellungen')
+  navigate('Datensicherung')
   const file = new File([serializeBackup(createDefaultPreferences(), [imported])], 'backup.json', { type: 'application/json' })
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
 
@@ -1107,7 +1273,7 @@ test('asks before merging an imported request and blocks PDFs with more than ten
   fireEvent.click(screen.getByRole('button', { name: 'Ja, importieren' }))
   fireEvent.click(screen.getByRole('button', { name: 'Anträge zusammenführen' }))
   expect(await screen.findByRole('status')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  navigate('Offene Anträge')
   expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Erika Muster')
   expect(screen.getAllByRole('button', { name: /löschen/ }).filter((button) =>
     button.getAttribute('aria-label')?.startsWith('Beleg '))).toHaveLength(12)
@@ -1128,13 +1294,13 @@ test('skips an outdated conflicting request without changing the existing reques
   const imported = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Max Muster' }
   saveRequests([existing])
   render(<App />)
-  navigate('Einstellungen')
+  navigate('Datensicherung')
   const file = new File([serializeBackup(createDefaultPreferences(), [imported])], 'backup.json')
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   await screen.findByText(/Ist der zu importierende Antrag noch aktuell/)
   fireEvent.click(screen.getByRole('button', { name: 'Nein, auslassen' }))
   expect((await screen.findByRole('status')).textContent).toContain('1 ausgelassen')
-  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  navigate('Offene Anträge')
   expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Erika Muster')
 })
 
@@ -1144,7 +1310,7 @@ test('prevents adding another open office duplicate during import while preservi
   const incoming = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Importiert' }
   saveRequests([first, second])
   render(<App />)
-  navigate('Einstellungen')
+  navigate('Datensicherung')
   const file = new File([serializeBackup(createDefaultPreferences(), [incoming])], 'backup.json')
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   expect(await screen.findByText(/mehrere vorhandene Anträge/)).toBeTruthy()
@@ -1163,7 +1329,7 @@ test('allows importing a submitted request alongside an open request at the same
   const incoming = { ...createOpenRequest(), status: 'submitted' as const, billingOffice: 'GH AA' }
   saveRequests([existing])
   render(<App />)
-  navigate('Einstellungen')
+  navigate('Datensicherung')
   const file = new File([serializeBackup(createDefaultPreferences(), [incoming])], 'backup.json')
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   await screen.findByText(/Ist der zu importierende Antrag noch aktuell/)
@@ -1178,7 +1344,7 @@ test('prevents replacing an ID match if the replacement would create another ope
   const incoming = { ...existing, billingOffice: 'GH DON' }
   saveRequests([existing, other])
   render(<App />)
-  navigate('Einstellungen')
+  navigate('Datensicherung')
   const file = new File([serializeBackup(createDefaultPreferences(), [incoming])], 'backup.json')
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   await screen.findByText(/Ist der zu importierende Antrag noch aktuell/)
@@ -1197,14 +1363,14 @@ test('selects an open request when an import replaces the active one with a subm
   const incoming = { ...first, status: 'submitted' as const, submittedPdf: 'JVBERi0x' }
   saveRequests([first, second])
   render(<App />)
-  navigate('Einstellungen')
+  navigate('Datensicherung')
   const file = new File([serializeBackup(createDefaultPreferences(), [incoming])], 'backup.json')
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   await screen.findByText(/steht mit dem Antrag aus der Sicherung in Konflikt/)
   fireEvent.click(screen.getByRole('button', { name: 'Ja, importieren' }))
   fireEvent.click(screen.getByRole('button', { name: 'Antrag ersetzen' }))
   await screen.findByText(/Import abgeschlossen/)
-  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  navigate('Offene Anträge')
   expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Zweiter')
 })
 
@@ -1213,7 +1379,7 @@ test('replaces a conflicting request only after the user chooses to replace it',
   const imported = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Max Muster', email: 'max@example.test' }
   saveRequests([existing])
   render(<App />)
-  navigate('Einstellungen')
+  navigate('Datensicherung')
   const file = new File([serializeBackup(createDefaultPreferences(), [imported])], 'backup.json')
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   await screen.findByText(/Ist der zu importierende Antrag noch aktuell/)
@@ -1228,7 +1394,7 @@ test('replaces a conflicting request only after the user chooses to replace it',
   fireEvent.click(screen.getByRole('button', { name: 'Antrag ersetzen' }))
   expect((await screen.findByRole('status')).textContent).toContain('1 ersetzt')
   expect(fetch).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  navigate('Offene Anträge')
   expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Max Muster')
 })
 
@@ -1238,13 +1404,13 @@ test('cancelling an import leaves even staged non-conflicting requests unchanged
   const conflict = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Max Muster' }
   saveRequests([existing])
   render(<App />)
-  navigate('Einstellungen')
+  navigate('Datensicherung')
   const file = new File([serializeBackup(createDefaultPreferences(), [free, conflict])], 'backup.json')
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   await screen.findByText(/Ist der zu importierende Antrag noch aktuell/)
   fireEvent.click(screen.getByRole('button', { name: 'Import abbrechen' }))
   expect(localStorage.getItem('gh-myreceipts.open-requests.v1')).not.toContain('Freier Antrag')
-  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  navigate('Offene Anträge')
   expect(screen.queryByRole('button', { name: 'GH DON' })).toBeNull()
 })
 
@@ -1254,7 +1420,7 @@ test('aborts an import if another tab changes data while a conflict is being res
   const newer = { ...createOpenRequest(), billingOffice: 'GH DON', applicantName: 'Anderer Tab' }
   saveRequests([existing])
   render(<App />)
-  navigate('Einstellungen')
+  navigate('Datensicherung')
   const file = new File([serializeBackup(createDefaultPreferences(), [imported])], 'backup.json')
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   await screen.findByText(/Ist der zu importierende Antrag noch aktuell/)
@@ -1269,12 +1435,12 @@ test('rejects invalid backups without changing existing requests', async () => {
   const existing = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Erika Muster' }
   saveRequests([existing])
   render(<App />)
-  navigate('Einstellungen')
+  navigate('Datensicherung')
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), {
     target: { files: [new File(['not a backup'], 'backup.json', { type: 'application/json' })] },
   })
   expect(await screen.findByRole('alert')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  navigate('Offene Anträge')
   expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Erika Muster')
 })
 
@@ -1285,19 +1451,19 @@ test('reports file reader startup failure and lets the user retry', () => {
     }
   })
   render(<App />)
-  navigate('Einstellungen')
+  navigate('Datensicherung')
   const file = new File(['{}'], 'backup.json')
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   expect(screen.getByRole('alert').textContent).toContain('nicht gelesen')
   expect(screen.getByLabelText('Sicherungsdatei auswählen').matches(':disabled')).toBe(false)
-  expect(screen.getByRole('button', { name: 'Zurück zum Antrag' }).matches(':disabled')).toBe(false)
+  expect(screen.getByRole('button', { name: 'Menü' }).matches(':disabled')).toBe(false)
 })
 
 test('locks preference editing if import rollback fails until settings are reloaded', async () => {
   const imported = { ...createOpenRequest(), billingOffice: 'GH AA' }
   const preferences = { ...createDefaultPreferences(), applicantName: 'Max Muster' }
   render(<App />)
-  navigate('Einstellungen')
+  navigate('Datensicherung')
   const setItem = Storage.prototype.setItem
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
     if (key === 'gh-myreceipts.open-requests.v1') throw new Error('Storage unavailable')
@@ -1310,7 +1476,9 @@ test('locks preference editing if import rollback fails until settings are reloa
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   await waitFor(() => expect(screen.getAllByRole('alert').some((alert) =>
     alert.textContent?.includes('nicht zurückgesetzt'))).toBe(true))
-  expect(screen.getByLabelText('Vorgabe Name, Vorname').matches(':disabled')).toBe(true)
+  expect(screen.getByRole('button', { name: 'Sicherung exportieren' }).matches(':disabled')).toBe(true)
+  navigate('Einstellungen')
+  expect(screen.getByLabelText('Vorgabe Name, Vorname').matches(':disabled')).toBe(false)
 })
 
 test('requires a merged request to be reduced to ten receipts before generating a PDF', () => {
@@ -1341,13 +1509,14 @@ test('asks before restoring unreadable preferences from a backup', async () => {
   localStorage.setItem('gh-myreceipts.preferences.v1', '{invalid')
   const saved = { ...createDefaultPreferences(), applicantName: 'Erika Muster' }
   render(<App />)
-  navigate('Einstellungen')
+  navigate('Datensicherung')
   const file = new File([serializeBackup(saved, [])], 'backup.json')
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   expect(await screen.findByText(/beschädigten lokalen Vorgaben ersetzen/)).toBeTruthy()
   expect(localStorage.getItem('gh-myreceipts.preferences.v1')).toBe('{invalid')
   fireEvent.click(screen.getByRole('button', { name: 'Vorgaben wiederherstellen' }))
   expect((await screen.findByRole('status')).textContent).toContain('Vorgaben wurden übernommen')
+  navigate('Einstellungen')
   expect((screen.getByLabelText('Vorgabe Name, Vorname') as HTMLInputElement).value).toBe('Erika Muster')
 })
 
@@ -1355,7 +1524,7 @@ test('can leave unreadable preferences untouched when importing requests', async
   localStorage.setItem('gh-myreceipts.preferences.v1', '{invalid')
   const imported = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Erika Muster' }
   render(<App />)
-  navigate('Einstellungen')
+  navigate('Datensicherung')
   const file = new File([serializeBackup(createDefaultPreferences(), [imported])], 'backup.json')
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   await screen.findByText(/beschädigten lokalen Vorgaben ersetzen/)
@@ -1381,7 +1550,7 @@ test('warns when request changes cannot be saved and allows exporting them', () 
   })
   fireEvent.change(screen.getByLabelText('Name, Vorname'), { target: { value: 'Erika Muster' } })
   expect(screen.getByRole('alert').textContent).toContain('nicht gespeichert')
-  navigate('Einstellungen')
+  navigate('Datensicherung')
   expect(screen.getByLabelText('Sicherungsdatei auswählen').matches(':disabled')).toBe(true)
   fireEvent.click(screen.getByRole('button', { name: 'Sicherung exportieren' }))
   expect(URL.createObjectURL).toHaveBeenCalled()
@@ -1405,14 +1574,14 @@ test('requires confirmation before replacing unreadable requests from a backup',
   localStorage.setItem('gh-myreceipts.open-requests.v1', '{invalid')
   const imported = { ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Erika Muster' }
   render(<App />)
-  navigate('Einstellungen')
+  navigate('Datensicherung')
   const file = new File([serializeBackup(createDefaultPreferences(), [imported])], 'backup.json', { type: 'application/json' })
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   expect(await screen.findByText(/beschädigten lokalen Antragsdaten ersetzen/)).toBeTruthy()
   expect(localStorage.getItem('gh-myreceipts.open-requests.v1')).toBe('{invalid')
   fireEvent.click(screen.getByRole('button', { name: 'Beschädigte Anträge ersetzen' }))
   await waitFor(() => expect(localStorage.getItem('gh-myreceipts.open-requests.v1')).toContain('Erika Muster'))
-  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  navigate('Offene Anträge')
   expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Erika Muster')
 })
 
@@ -1442,7 +1611,7 @@ test('shows the reimbursement form', () => {
   expect(screen.getByLabelText('Datum')).toBeTruthy()
   expect(screen.getByLabelText('Beschreibung')).toBeTruthy()
   expect(screen.getByLabelText('Betrag')).toBeTruthy()
-  expect(screen.getByRole('checkbox', { name: 'Spende - Verzicht auf Erstattung' })).toBeTruthy()
+  expect(screen.getByRole('switch', { name: 'Spende - Verzicht auf Erstattung' })).toBeTruthy()
 })
 
 test('adds a receipt from the collapsed heading and opens it', () => {
@@ -1517,7 +1686,7 @@ test('uses the default receipt date when generating the PDF', async () => {
   render(<App />)
   fireEvent.change(screen.getByLabelText('Name, Vorname'), { target: { value: 'Test' } })
   fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH AA' } })
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Spende - Verzicht auf Erstattung' }))
+  fireEvent.click(screen.getByRole('switch', { name: 'Spende - Verzicht auf Erstattung' }))
   fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
   fireEvent.change(screen.getByLabelText('Beschreibung'), { target: { value: 'Test' } })
   fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
@@ -1579,10 +1748,10 @@ test('applies automatic numbering only to selected requests and new requests', (
   fireEvent.click(screen.getByRole('button', { name: 'Neuen Antrag erstellen' }))
   fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH DON' } })
   navigate('Einstellungen')
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Automatische Belegnummerierung' }))
+  fireEvent.click(screen.getByRole('switch', { name: 'Automatische Belegnummerierung' }))
   fireEvent.click(screen.getAllByRole('checkbox', { name: 'Vorgabe übernehmen' })[0])
   fireEvent.click(screen.getByRole('button', { name: 'Vorgaben übernehmen' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  navigate('Offene Anträge')
   fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
   expect((screen.getByLabelText('Belegnummer') as HTMLInputElement).value).toBe('1')
   fireEvent.click(screen.getByRole('button', { name: 'GH AA' }))
@@ -1609,11 +1778,11 @@ test('imports a version 1 backup and enables numbering for its legacy requests',
     }],
   }
   render(<App />)
-  navigate('Einstellungen')
+  navigate('Datensicherung')
   const file = new File([JSON.stringify(legacy)], 'legacy.json')
   fireEvent.change(screen.getByLabelText('Sicherungsdatei auswählen'), { target: { files: [file] } })
   expect((await screen.findByRole('status')).textContent).toContain('1 hinzugefügt')
-  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  navigate('Offene Anträge')
   fireEvent.click(screen.getByRole('button', { name: 'GH AA' }))
   fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
   expect((screen.getByLabelText('Belegnummer') as HTMLInputElement).value).toBe('1')
@@ -1650,7 +1819,7 @@ test('renumbers receipts only after confirmation and preserves data when cancell
   expect(confirm).toHaveBeenCalledTimes(2)
 })
 
-test('invalidates an existing PDF preview only after confirmed renumbering', async () => {
+test('requires closing the preview before renumbering receipts', async () => {
   const request = {
     ...createOpenRequest(), applicantName: 'Erika Muster', billingOffice: 'GH AA', donationWaiver: true,
     receipts: [{ id: 'receipt-1', number: '20', date: '21.12.2026', description: 'Material', amount: '1,00' }],
@@ -1660,15 +1829,17 @@ test('invalidates an existing PDF preview only after confirmed renumbering', asy
   render(<App />)
   fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
   await waitFor(() => expect(screen.getByTitle('PDF-Vorschau')).toBeTruthy())
-  fireEvent.click(screen.getByRole('button', { name: 'Belege neu nummerieren' }))
-  expect(screen.getByTitle('PDF-Vorschau')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Vorschau schließen' }))
   fireEvent.click(screen.getByRole('button', { name: 'Belege neu nummerieren' }))
   expect(screen.queryByTitle('PDF-Vorschau')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Belege neu nummerieren' }))
+  expect(screen.queryByTitle('PDF-Vorschau')).toBeNull()
+  expect(loadRequests()[0].receipts[0].number).toBe('1')
 })
 
 test('does not export stale automatic numbering settings changed in another tab', () => {
   render(<App />)
-  navigate('Einstellungen')
+  navigate('Datensicherung')
   savePreferences({ ...createDefaultPreferences(), automaticReceiptNumbering: false })
   fireEvent.click(screen.getByRole('button', { name: 'Sicherung exportieren' }))
   expect(screen.getByRole('alert').textContent).toContain('zwischenzeitlich geändert')
@@ -1713,7 +1884,7 @@ test('asks for a free office when the default is occupied and permits cancellati
   const office = screen.getByLabelText('Abrechnungsstelle') as HTMLSelectElement
   expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Erika Muster')
   expect((screen.getByLabelText('E-Mail-Adresse') as HTMLInputElement).value).toBe('erika@example.test')
-  expect((screen.getByRole('checkbox', { name: 'Spende - Verzicht auf Erstattung' }) as HTMLInputElement).checked).toBe(true)
+  expect((screen.getByRole('switch', { name: 'Spende - Verzicht auf Erstattung' }) as HTMLInputElement).checked).toBe(true)
   expect(office.value).toBe('GH FLB')
   expect(Array.from(office.options).some((option) => option.value === 'GH AA')).toBe(true)
   expect(screen.queryByRole('status')).toBeNull()
@@ -1798,7 +1969,7 @@ test('applies the same default office to an additional selected request', () => 
   fireEvent.click(screen.getAllByRole('checkbox', { name: 'Vorgabe übernehmen' })[1])
   fireEvent.click(screen.getByRole('button', { name: 'Vorgaben übernehmen' }))
   expect(screen.queryByRole('status')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  navigate('Offene Anträge')
   expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Erika Muster')
   expect((screen.getByLabelText('Abrechnungsstelle') as HTMLSelectElement).value).toBe('GH AA')
   expect(screen.getAllByRole('button', { name: /^GH AA/ })).toHaveLength(2)
@@ -1870,27 +2041,50 @@ test('shows and applies applicant preferences to selected open requests', () => 
   })
   fireEvent.click(screen.getByRole('checkbox', { name: 'Vorgabe übernehmen' }))
   fireEvent.click(screen.getByRole('button', { name: 'Vorgaben übernehmen' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  navigate('Offene Anträge')
   expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Erika Muster')
   expect((screen.getByLabelText('E-Mail-Adresse') as HTMLInputElement).value).toBe('erika@example.test')
+})
+
+test('enables preference adoption only while an open request is selected', () => {
+  render(<App />)
+  navigate('Einstellungen')
+  const group = screen.getByRole('group', { name: 'Offene Anträge übernehmen' })
+  const apply = within(group).getByRole('button', { name: 'Vorgaben übernehmen' }) as HTMLButtonElement
+  const choice = within(group).getByRole('checkbox', { name: 'Vorgabe übernehmen' })
+  expect(apply.disabled).toBe(true)
+  fireEvent.click(choice)
+  expect(apply.disabled).toBe(false)
+  fireEvent.click(choice)
+  expect(apply.disabled).toBe(true)
+})
+
+test('disables preference adoption when there are no open requests', () => {
+  saveRequests([{ ...createOpenRequest(), status: 'submitted' }])
+  render(<App />)
+  navigate('Einstellungen')
+  const group = screen.getByRole('group', { name: 'Offene Anträge übernehmen' })
+  expect(within(group).queryByRole('checkbox')).toBeNull()
+  expect((within(group).getByRole('button', { name: 'Vorgaben übernehmen' }) as HTMLButtonElement).disabled).toBe(true)
 })
 
 test('invalidates an existing PDF preview after applying preferences', async () => {
   render(<App />)
   fireEvent.change(screen.getByLabelText('Name, Vorname'), { target: { value: 'Erika Muster' } })
   fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH FLB' } })
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Spende - Verzicht auf Erstattung' }))
+  fireEvent.click(screen.getByRole('switch', { name: 'Spende - Verzicht auf Erstattung' }))
   fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
   fireEvent.change(screen.getByLabelText('Datum'), { target: { value: '21.12.2026' } })
   fireEvent.change(screen.getByLabelText('Beschreibung'), { target: { value: 'Testmaterial' } })
   fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
   await waitFor(() => expect(screen.getByTitle('PDF-Vorschau')).toBeTruthy())
 
+  fireEvent.click(screen.getByRole('button', { name: 'Vorschau schließen' }))
   navigate('Einstellungen')
   fireEvent.change(screen.getByLabelText('Vorgabe Name, Vorname'), { target: { value: 'Max Muster' } })
   fireEvent.click(screen.getByRole('checkbox', { name: 'Vorgabe übernehmen' }))
   fireEvent.click(screen.getByRole('button', { name: 'Vorgaben übernehmen' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  navigate('Offene Anträge')
   expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Max Muster')
   expect(screen.queryByTitle('PDF-Vorschau')).toBeNull()
   expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:reimbursement-preview')
@@ -1904,7 +2098,7 @@ test('does not show a PDF generated from data changed during generation', async 
   render(<App />)
   fireEvent.change(screen.getByLabelText('Name, Vorname'), { target: { value: 'Erika Muster' } })
   fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH FLB' } })
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Spende - Verzicht auf Erstattung' }))
+  fireEvent.click(screen.getByRole('switch', { name: 'Spende - Verzicht auf Erstattung' }))
   fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
   fireEvent.change(screen.getByLabelText('Datum'), { target: { value: '21.12.2026' } })
   fireEvent.change(screen.getByLabelText('Beschreibung'), { target: { value: 'Testmaterial' } })
@@ -1915,10 +2109,68 @@ test('does not show a PDF generated from data changed during generation', async 
   fireEvent.change(screen.getByLabelText('Vorgabe Name, Vorname'), { target: { value: 'Max Muster' } })
   fireEvent.click(screen.getByRole('checkbox', { name: 'Vorgabe übernehmen' }))
   fireEvent.click(screen.getByRole('button', { name: 'Vorgaben übernehmen' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  navigate('Offene Anträge')
   await act(async () => resolvePdf(new Uint8Array([37, 80, 68, 70])))
   expect(screen.queryByTitle('PDF-Vorschau')).toBeNull()
   expect(URL.createObjectURL).not.toHaveBeenCalled()
+})
+
+test('discards a pending preview when submission settings change during generation', async () => {
+  let resolvePdf: (pdf: Uint8Array) => void = () => {}
+  vi.mocked(createReimbursementPdf).mockImplementationOnce(() => new Promise((resolve) => {
+    resolvePdf = resolve
+  }))
+  saveRequests([{
+    ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Test', donationWaiver: true,
+    receipts: [{ id: 'one', number: '1', date: '21.12.2026', description: 'Test', amount: '1,00' }],
+  }])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+  await waitFor(() => expect(createReimbursementPdf).toHaveBeenCalled())
+  navigate('Einstellungen')
+  fireEvent.click(screen.getByRole('switch', { name: 'Datum beim Einreichen automatisch einfügen' }))
+  navigate('Offene Anträge')
+  await act(async () => resolvePdf(new Uint8Array([37, 80, 68, 70])))
+  expect(screen.queryByRole('dialog', { name: 'PDF-Vorschau' })).toBeNull()
+  expect(URL.createObjectURL).not.toHaveBeenCalled()
+})
+
+test('does not open a pending preview after switching to another request', async () => {
+  let resolvePdf: (pdf: Uint8Array) => void = () => {}
+  vi.mocked(createReimbursementPdf).mockImplementationOnce(() => new Promise((resolve) => {
+    resolvePdf = resolve
+  }))
+  const first = {
+    ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Erster', donationWaiver: true,
+    receipts: [{ id: 'one', number: '1', date: '21.12.2026', description: 'Test', amount: '1,00' }],
+  }
+  const second = { ...createOpenRequest(), billingOffice: 'GH DON', applicantName: 'Zweiter' }
+  saveRequests([first, second])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+  await waitFor(() => expect(createReimbursementPdf).toHaveBeenCalled())
+  fireEvent.click(screen.getByRole('button', { name: 'GH DON' }))
+  await act(async () => resolvePdf(new Uint8Array([37, 80, 68, 70])))
+  expect(screen.queryByRole('dialog', { name: 'PDF-Vorschau' })).toBeNull()
+  expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Zweiter')
+})
+
+test('reports settings changed in another tab while generating a preview', async () => {
+  let resolvePdf: (pdf: Uint8Array) => void = () => {}
+  vi.mocked(createReimbursementPdf).mockImplementationOnce(() => new Promise((resolve) => {
+    resolvePdf = resolve
+  }))
+  saveRequests([{
+    ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Test', donationWaiver: true,
+    receipts: [{ id: 'one', number: '1', date: '21.12.2026', description: 'Test', amount: '1,00' }],
+  }])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+  await waitFor(() => expect(createReimbursementPdf).toHaveBeenCalled())
+  savePreferences({ ...createDefaultPreferences(), automaticSignatureDate: false })
+  await act(async () => resolvePdf(new Uint8Array([37, 80, 68, 70])))
+  expect(screen.queryByRole('dialog', { name: 'PDF-Vorschau' })).toBeNull()
+  expect(screen.getByRole('alert').textContent).toContain('Einstellungen')
 })
 
 test('opens configuration on a separate page and returns to the request', () => {
@@ -1928,7 +2180,7 @@ test('opens configuration on a separate page and returns to the request', () => 
   navigate('Einstellungen')
   expect(screen.getByRole('heading', { name: 'Einstellungen' })).toBeTruthy()
   expect(screen.queryByLabelText('Name, Vorname')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Zurück zum Antrag' }))
+  navigate('Offene Anträge')
   expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Erika Muster')
 })
 
@@ -2009,7 +2261,7 @@ test('collapses receipt controls independently while keeping the total and edits
   render(<App />)
   fireEvent.change(screen.getByLabelText('Name, Vorname'), { target: { value: 'Erika Muster' } })
   fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH AA' } })
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Spende - Verzicht auf Erstattung' }))
+  fireEvent.click(screen.getByRole('switch', { name: 'Spende - Verzicht auf Erstattung' }))
   fireEvent.click(screen.getByRole('button', { name: 'Beleg hinzufügen' }))
   fireEvent.change(screen.getByLabelText('Datum'), { target: { value: '22.12.2026' } })
   fireEvent.change(screen.getByLabelText('Beschreibung'), { target: { value: 'Testmaterial' } })
@@ -2062,7 +2314,7 @@ test('updates the collapsed receipt total when switching requests', () => {
   expect(screen.getByRole('button', { name: /Belege.*Gesamtbetrag: 2,50 €/ }).getAttribute('aria-expanded')).toBe('false')
 })
 
-test('switches the PDF preview with the selected open request', async () => {
+test('closes the PDF preview before switching open requests', async () => {
   cleanup()
   render(<App />)
   fireEvent.change(screen.getByLabelText('Abrechnungsstelle'), { target: { value: 'GH FLB' } })
@@ -2076,9 +2328,10 @@ test('switches the PDF preview with the selected open request', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
   await waitFor(() => expect(screen.getByTitle('PDF-Vorschau')).toBeTruthy())
 
+  fireEvent.click(screen.getByRole('button', { name: 'Vorschau schließen' }))
   fireEvent.click(screen.getByRole('button', { name: 'Neuen Antrag erstellen' }))
   expect(screen.queryByTitle('PDF-Vorschau')).toBeNull()
 
   fireEvent.click(screen.getByRole('button', { name: 'GH FLB' }))
-  expect(screen.getByTitle('PDF-Vorschau')).toBeTruthy()
+  expect(screen.queryByTitle('PDF-Vorschau')).toBeNull()
 })

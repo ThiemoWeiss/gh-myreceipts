@@ -34,7 +34,7 @@ The user interacts with the PWA on their device. GitHub Pages serves the applica
 
 The app must not send requests, IBANs, or signatures to GitHub Pages or another service. Serving the app still involves ordinary network connections to the hosting provider. Printing necessarily transfers the document to the selected printer.
 
-The app stores a locally normalized JPG or PNG signature copy and retains the adopted copy per request. PNG alpha is preserved; JPGs use multiply blending over the form, which may darken nonwhite backgrounds. The local backup exports and imports requests and preferences as a JSON file, with an explicit choice about including signature graphics. Stored submitted PDFs can contain a signature regardless of that choice. The app warns that backups contain sensitive personal data and that the operating system or a cloud-synchronized destination can copy an exported file beyond the device. The app cannot guarantee the behavior of external synchronization.
+The app stores a locally normalized JPG or PNG signature copy in settings and records the applicable copy with submitted requests. PNG alpha is preserved; JPGs use multiply blending over the form, which may darken nonwhite backgrounds. The local backup exports and imports requests and preferences as a JSON file, with an explicit choice about including signature graphics. Stored submitted PDFs can contain a signature regardless of that choice. The app warns that backups contain sensitive personal data and that the operating system or a cloud-synchronized destination can copy an exported file beyond the device. The app cannot guarantee the behavior of external synchronization.
 
 ## 4. Proposed building blocks
 
@@ -62,13 +62,13 @@ The user enters one reimbursement request and one receipt in German and generate
 3. On submission, the request is stored as submitted with the local calendar date; the PDF is generated, stored locally, and displayed for printing. The applicant-signature date and JPG/PNG signature are independently optional.
 4. The user starts printing explicitly. The browser cannot reliably confirm that paper was printed or distinguish every dialog outcome.
 5. On PDF-generation or PDF-storage failure, the user decides the request status. Storage errors and concurrent changes are reported. After the print dialog, status changes are available through a separate action rather than an automatic prompt.
-6. A submitted request can be withdrawn and corrected; withdrawal discards the stored PDF and submission date. A submitted request can also be deleted after confirmation. On resubmission with automatic applicant-signature dating enabled, the user chooses whether to retain or update an existing applicant-signature date.
+6. A submitted request can be withdrawn and corrected; withdrawal discards the stored PDF, submission date, applicant-signature date, and request's signature copy without changing the signature in settings. A submitted request can also be deleted after confirmation. For older open or imported requests that still have an applicant-signature date, the user chooses whether to retain or update it when automatic dating is enabled.
 
-Submitted requests can be grouped by billing office, submission date, or receipt date. Groups are initially collapsed, their order is selectable, and requests within them are ordered by submission date, newest first. The newly submitted request opens with its PDF preview; otherwise each request and its preview expand and collapse together. A request appears in each of its distinct receipt-date groups. Invalid receipt dates are grouped as unknown. Earlier submissions without a submission date can be assigned one once, after confirmation; it cannot subsequently be edited.
+Submitted requests can be grouped by billing office, submission date, or receipt date. Groups are initially collapsed, their order is selectable, and requests within them are ordered by submission date, newest first. PDF previews open in a modal dialog that must be closed before form or menu interaction resumes. A request appears in each of its distinct receipt-date groups. Invalid receipt dates are grouped as unknown. Earlier submissions without a submission date can be assigned one once, after confirmation; it cannot subsequently be edited.
 
 ### Preferences and backup
 
-Settings can provide applicant details and other defaults. When a setting changes, the user chooses which open requests receive the change; submitted requests are not changed. Backup export includes settings and open and submitted requests, including stored PDFs; the user chooses whether to include signature graphics.
+Settings can provide applicant details and other defaults. The user chooses which open requests receive changes to applicant defaults; submitted requests are not changed. Submission date and signature settings instead apply directly to previews and submissions of all open requests and are captured with each submission. If settings cannot be read, the app does not silently use fallback submission options. Backup export includes settings and open and submitted requests, including stored PDFs; the user chooses whether to include signature graphics.
 
 Users can copy the five applicant fields from an open or submitted request into local defaults after confirmation, including empty values. Other settings, requests, and submitted PDFs remain unchanged; stale or unreadable settings and storage failures are reported rather than overwritten.
 
@@ -77,6 +77,8 @@ Imports validate a versioned JSON format and stage changes before writing. Exist
 Automatic receipt numbering is stored with each request and defaults to on when migrating existing data. The preference applies to new requests and to existing requests selected for adoption. Backup format version 2 introduced both settings; version 1 imports migrate them to on.
 
 The app-wide appearance setting supports system, light, and dark modes. System is the default and follows device changes. Backup format version 3 includes appearance; versions 1 and 2 import with the system default. Existing local settings retain precedence during import, and older app versions cannot read version 3 backups.
+
+Settings use labeled switches for on/off options and checkboxes for the staged selection of open requests. Signature controls are disabled when signature inclusion is off; the stored graphic and placement remain intact.
 
 Date format is stored per request, with a default for new and individually selected open requests. A new receipt starts with the current local date; digit entry inserts separators according to the request format. Valid Gregorian dates are displayed and printed as `dd.mm.YYYY` or `YYYY-mm-dd`; unclear or invalid text is retained and produces a non-blocking warning. Merging receipts converts valid dates to the existing request's format. Independent app-wide section defaults apply at startup and on return from settings, not when switching requests. Backup format version 4 includes these settings; versions 1 through 3 migrate to German dates and expanded sections. Older app versions cannot import version 4 backups.
 
@@ -94,6 +96,7 @@ Backup format version 7 includes signature options, local graphics, placement, a
 - **External file synchronization:** a local export can still be synchronized by the device or a configured service; warn rather than claim this is technically preventable.
 - **Public code:** test fixtures and logs must not contain real personal data or secrets. Do not introduce analytics or other data transfers that conflict with the privacy requirement.
 - **Apple compatibility:** the user reports a short iPhone SE test on iOS 27.2.1 without relevant deviations. Comprehensive iPhone and iPad support remains unverified.
+- **Home-screen integration:** a scoped web app manifest and local PNG icons support browser home-screen options, including an Apple touch icon. The new flow still needs device testing; no service worker or offline support is provided.
 - **Digital processing:** legal and financial requirements for future electronic submission require separate investigation before that feature is designed.
 - **PDF acceptance:** the first milestone requires field-exact placement on the supplied form, not only readable generated content.
 - **PDF delivery:** preview remains available for open requests; submission stores the generated PDF and attempts to open the print dialog.
