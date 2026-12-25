@@ -52,7 +52,7 @@ The user reports successful manual testing of the version 0.8.1 receipt-entry an
 - Allow creating a new request only when no open request lacks a billing office and at least one office has no open request. If the default is occupied, offer a cancellable selection of unoccupied offices; selecting one immediately creates the request. Assign the only remaining office automatically; without a default and with several offices available, leave the office blank. Later manual changes, preference adoption, or withdrawal may create duplicates.
 - Add, edit, and delete receipt entries, with a maximum of ten entries per request. A backup merge may temporarily exceed this limit; adding receipts and generating a PDF remain blocked until the count is reduced.
 - Add receipts from the section heading, initializing each new receipt with the current local date. Insert date separators while entering digits, and select zero amounts for replacement.
-- Navigate between open requests, submitted requests, and settings through the app menu. Provide disabled placeholders for contact, legal notice, and about; confirm deletion of an open request using the trash control next to its office.
+- Navigate between open requests, submitted requests, settings, and backup through the app menu. Provide disabled placeholders for contact, legal notice, and about; confirm deletion of an open request using the trash control next to its office.
 - Group applicant details and receipts in independently collapsible sections; keep the receipt total visible when collapsed.
 - Require a receipt number, date, description, and amount for each entered receipt.
 - Calculate the total automatically. Accept positive, negative, and zero amounts with two decimal places.
@@ -72,6 +72,7 @@ Status preferences: applicant defaults and selected-open-request adoption are im
 - Allow the user to save those five fields from an open or submitted request as defaults after confirmation, including empty values. Keep other settings and existing requests unchanged.
 - The form lists these billing offices: GH AA, GH DON, GH FLB, GH GD, GH NÖ, GH SHA, GH WÜ, and GH Zentrale.
 - Provide settings for automatic receipt numbering, automatic applicant-signature date on submission, currency symbol, and use of a locally copied JPG or PNG signature.
+- Use the current submission date and signature settings for previews and submissions of all open requests; record the applied settings with submitted requests.
 - Offer `YYYY-mm-dd` and `dd.mm.YYYY` for date input and display, previewed using the current date; default to `dd.mm.YYYY`.
 - Store the date format per request; apply the default to new requests and selected open requests. Convert valid dates without changing their meaning, retain unclear text with a non-blocking warning, and use the request format in the PDF.
 - Use `€` as the default currency symbol. Initially support one currency; the symbol is for display.
@@ -85,9 +86,10 @@ Status: submission, locally retained PDFs, withdrawal, deletion, and date and si
 - Validate name, billing office, and at least one receipt. Require IBAN for reimbursement. Format a provided IBAN in four-character groups and validate its 22-character structure and check digits before submission; retain existing stored values until edited.
 - Add the donation-waiver option, which does not require IBAN.
 - Mark the request submitted when the user initiates submission after validation, create the PDF, and immediately open the print dialog. Printing is explicitly started by the user.
-- Apply the configured date and signature behavior. If signature inclusion is enabled but the local copy is missing or unreadable, warn before submission and allow the user to submit without it.
+- Apply the current configured date and signature behavior. If signature inclusion is enabled but the local copy is missing or unreadable, warn before submission and allow the user to submit without it.
 - If PDF generation fails, let the user decide what happens to the request status. Do not prompt after the print dialog; provide a separate action to change the status.
-- Allow a submitted request to be withdrawn and corrected. On resubmission, ask whether to retain or update the previous applicant-signature date.
+- On withdrawal, remove the submitted PDF, submission date, applicant-signature date, and request's signature copy; retain the settings signature. If an older open or imported request still contains an applicant-signature date, ask whether to retain or update it on submission.
+- Show PDF previews in a modal dialog that must be closed before continuing in the form or navigation.
 - Leave payment approval and later sections unfilled. Do not electronically send the request.
 - Group submitted requests by billing office, submission date, or receipt date in collapsible groups, with selectable group order and newest submissions first within each group. Allow one-time entry of missing submission dates.
 

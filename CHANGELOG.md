@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Group settings, replace on/off checkboxes with switches, and retain checkboxes for staged request selection
 - Disable signature details while signature inclusion is off without deleting the saved graphic
+- Use current signature and date settings for open-request previews and submissions; clear submission date and signature copies on withdrawal
+- Move backup to its own menu page and require PDF previews to be closed before continuing
 
 ## [0.8.1] - 2026-12-23
 

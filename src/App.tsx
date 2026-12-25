@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent, SyntheticEvent } from 'react'
 import { createReimbursementPdf, validateSignature } from './pdf'
 import { BackupSection } from './BackupSection'
@@ -27,6 +27,7 @@ import type { ReimbursementRequest, Receipt } from './requestStore'
 import {
   applyPreferencesToOpenRequests,
   createDefaultPreferences,
+  getStoredPreferencesSnapshot,
   loadPreferences,
   preferencesEqual,
   savePreferences,
@@ -133,9 +134,11 @@ export default function App() {
   const [requestTab, setRequestTab] = useState<'open' | 'submitted'>('open')
   const [error, setError] = useState('')
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({})
+  const [previewRequestId, setPreviewRequestId] = useState<string | null>(null)
   const [configurationOpen, setConfigurationOpen] = useState(
     () => window.location.hash === '#einstellungen' || window.location.hash === '#konfiguration',
   )
+  const [backupOpen, setBackupOpen] = useState(() => window.location.hash === '#datensicherung')
   const [menuOpen, setMenuOpen] = useState(false)
   const [pendingRequestPreferences, setPendingRequestPreferences] = useState<Preferences | null>(null)
   const [officeSelectionError, setOfficeSelectionError] = useState('')
@@ -152,6 +155,7 @@ export default function App() {
   const previewUrlsRef = useRef(previewUrls)
   const menuRef = useRef<HTMLDivElement>(null)
   const officeDialogRef = useRef<HTMLDialogElement>(null)
+  const previewDialogRef = useRef<HTMLDialogElement>(null)
   const previewFrameRef = useRef<HTMLIFrameElement>(null)
   const autoPrintRequest = useRef<string | null>(null)
   const previewRevisions = useRef<Record<string, number>>({})
@@ -218,7 +222,7 @@ export default function App() {
   const invalidDateIds = new Set(activeRequest.receipts
     .filter((receipt) => receipt.date && !isValidDate(receipt.date))
     .map((receipt) => receipt.id))
-  const previewUrl = previewUrls[activeRequest.id] ?? ''
+  const previewUrl = previewRequestId ? previewUrls[previewRequestId] ?? '' : ''
   useEffect(() => {
     return () => {
       Object.values(previewUrlsRef.current).forEach((url) => URL.revokeObjectURL(url))
@@ -238,21 +242,9 @@ export default function App() {
     persistRequests(requests)
   }, [requests, requestsError])
 
-  useEffect(() => {
-    const handleNavigation = () => {
-      const settingsOpen = window.location.hash === '#einstellungen' || window.location.hash === '#konfiguration'
-      if (configurationOpen && !settingsOpen) {
-        setApplicantDetailsOpen(preferences.applicantDetailsInitiallyOpen)
-        setReceiptsOpen(preferences.receiptsInitiallyOpen)
-      }
-      setConfigurationOpen(settingsOpen)
-    }
-    window.addEventListener('popstate', handleNavigation)
-    return () => window.removeEventListener('popstate', handleNavigation)
-  }, [configurationOpen, preferences.applicantDetailsInitiallyOpen, preferences.receiptsInitiallyOpen])
-
   const invalidatePreview = (requestId: string) => {
     if (autoPrintRequest.current === requestId) autoPrintRequest.current = null
+    setPreviewRequestId((current) => current === requestId ? null : current)
     previewRevisions.current[requestId] = (previewRevisions.current[requestId] ?? 0) + 1
     setPreviewUrls((current) => {
       const url = current[requestId]
@@ -264,6 +256,32 @@ export default function App() {
       return remaining
     })
   }
+
+  useEffect(() => {
+    const handleNavigation = () => {
+      invalidatePreview(activeRequestId)
+      const settingsOpen = window.location.hash === '#einstellungen' || window.location.hash === '#konfiguration'
+      if (configurationOpen && !settingsOpen) {
+        setApplicantDetailsOpen(preferences.applicantDetailsInitiallyOpen)
+        setReceiptsOpen(preferences.receiptsInitiallyOpen)
+      }
+      setConfigurationOpen(settingsOpen)
+      setBackupOpen(window.location.hash === '#datensicherung')
+    }
+    window.addEventListener('popstate', handleNavigation)
+    return () => window.removeEventListener('popstate', handleNavigation)
+  }, [activeRequestId, configurationOpen, preferences.applicantDetailsInitiallyOpen, preferences.receiptsInitiallyOpen])
+
+  useLayoutEffect(() => {
+    if (!previewUrl || !previewRequestId) return
+    try {
+      if (!previewDialogRef.current) throw new Error('Der Vorschaudialog ist nicht verfügbar.')
+      previewDialogRef.current.showModal()
+    } catch (caught) {
+      invalidatePreview(previewRequestId)
+      setError(caught instanceof Error ? caught.message : 'Die PDF-Vorschau konnte nicht geöffnet werden.')
+    }
+  }, [previewRequestId, previewUrl])
 
   const updateRequest = (changes: Partial<ReimbursementRequest>) => {
     if (activeRequest.status !== 'open' || submissionBusy) return
@@ -289,6 +307,7 @@ export default function App() {
   }
 
   const addRequestWithPreferences = (savedPreferences: Preferences, office?: string) => {
+    invalidatePreview(activeRequest.id)
     const request = createRequestWithPreferences(requests, savedPreferences)
     if (office) request.billingOffice = office
     setRequests((current) => [...current, request])
@@ -302,6 +321,7 @@ export default function App() {
       setError(createRequestReason)
       return
     }
+    invalidatePreview(activeRequest.id)
     const savedPreferences = refreshPreferences()
     if (availableOffices.length === 1) {
       addRequestWithPreferences(savedPreferences, availableOffices[0])
@@ -349,10 +369,24 @@ export default function App() {
   }
 
   const openConfiguration = () => {
+    invalidatePreview(activeRequest.id)
     refreshPreferences()
     setAdoptionIds([])
     window.history.pushState(null, '', '#einstellungen')
+    setBackupOpen(false)
     setConfigurationOpen(true)
+  }
+
+  const openBackup = () => {
+    invalidatePreview(activeRequest.id)
+    if (configurationOpen) {
+      setApplicantDetailsOpen(preferences.applicantDetailsInitiallyOpen)
+      setReceiptsOpen(preferences.receiptsInitiallyOpen)
+    }
+    refreshPreferences()
+    window.history.pushState(null, '', '#datensicherung')
+    setConfigurationOpen(false)
+    setBackupOpen(true)
   }
 
   const closeConfiguration = () => {
@@ -360,6 +394,7 @@ export default function App() {
     setApplicantDetailsOpen(preferences.applicantDetailsInitiallyOpen)
     setReceiptsOpen(preferences.receiptsInitiallyOpen)
     setConfigurationOpen(false)
+    setBackupOpen(false)
   }
 
   const updatePreferences = (changes: Partial<Preferences>): boolean => {
@@ -371,6 +406,9 @@ export default function App() {
       }
       savePreferences(nextPreferences)
       setPreferences(nextPreferences)
+      if ('automaticSignatureDate' in changes || 'includeSignature' in changes || 'signature' in changes) {
+        openRequests.forEach((request) => invalidatePreview(request.id))
+      }
       return true
     } catch {
       setPreferencesError('Die Vorgaben konnten nicht gespeichert werden. Die Änderung wurde nicht übernommen; ihre Bearbeitung ist gesperrt.')
@@ -548,6 +586,27 @@ export default function App() {
     )
   }
 
+  const withCurrentSubmissionSettings = (request: ReimbursementRequest): ReimbursementRequest | null => {
+    if (preferencesError) {
+      setError('Die Einreichungseinstellungen sind gesperrt. Bitte öffne und prüfe die Einstellungen erneut.')
+      return null
+    }
+    const current = readPreferences()
+    if (current.error) {
+      setPreferencesError(current.error)
+      setError('Die aktuellen Einreichungseinstellungen konnten nicht gelesen werden.')
+      return null
+    }
+    setPreferences(current.value)
+    setPreferencesError('')
+    return {
+      ...request,
+      automaticSignatureDate: current.value.automaticSignatureDate,
+      includeSignature: current.value.includeSignature,
+      signature: current.value.includeSignature ? current.value.signature : null,
+    }
+  }
+
   const showPdf = (requestId: string, pdf: Uint8Array, print: boolean) => {
     const pdfBuffer = new ArrayBuffer(pdf.byteLength)
     new Uint8Array(pdfBuffer).set(pdf)
@@ -557,37 +616,52 @@ export default function App() {
       if (current[requestId]) URL.revokeObjectURL(current[requestId])
       return { ...current, [requestId]: url }
     })
+    setPreviewRequestId(requestId)
   }
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (activeRequest.status !== 'open' || submissionBusy || !validateRequest()) return
-    if (activeRequest.includeSignature && !activeRequest.signature) {
-      setError('Die Unterschrift fehlt. Die Vorschau wird ohne Unterschrift erzeugt.')
-    }
+    invalidatePreview(activeRequest.id)
     const revision = previewRevisions.current[activeRequest.id] ?? 0
     try {
-      const pdf = await generatePdf(activeRequest)
+      const settingsSnapshot = getStoredPreferencesSnapshot()
+      const request = withCurrentSubmissionSettings(activeRequest)
+      if (!request) return
+      if (request.includeSignature && !request.signature) {
+        setError('Die Unterschrift fehlt. Die Vorschau wird ohne Unterschrift erzeugt.')
+      }
+      const pdf = await generatePdf(request)
       if ((previewRevisions.current[activeRequest.id] ?? 0) !== revision) return
+      if (getStoredPreferencesSnapshot() !== settingsSnapshot) {
+        setError('Die Einstellungen wurden während der PDF-Erzeugung geändert. Bitte erzeuge die Vorschau erneut.')
+        return
+      }
       showPdf(activeRequest.id, pdf, false)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Das PDF konnte nicht erzeugt werden.')
+      if ((previewRevisions.current[activeRequest.id] ?? 0) === revision) {
+        setError(caught instanceof Error ? caught.message : 'Das PDF konnte nicht erzeugt werden.')
+      }
     }
   }
 
   const submitRequest = async () => {
     if (submissionBusy || (activeRequest.status === 'submitted' && activeRequest.submittedPdf)
       || (activeRequest.status === 'open' && !validateRequest(true))) return
+    invalidatePreview(activeRequest.id)
     setError('')
+    const submissionRequest = activeRequest.status === 'open'
+      ? withCurrentSubmissionSettings(activeRequest) : activeRequest
+    if (!submissionRequest) return
     let withoutSignature = false
-    if (activeRequest.includeSignature) {
-      if (!activeRequest.signature) {
+    if (submissionRequest.includeSignature) {
+      if (!submissionRequest.signature) {
         if (!window.confirm('Die Unterschrift fehlt. Möchtest du ohne Unterschrift einreichen?')) return
         withoutSignature = true
       } else {
         setSubmissionBusy(true)
         try {
-          await validateSignature(activeRequest.signature)
+          await validateSignature(submissionRequest.signature)
         } catch {
           if (!window.confirm('Die Unterschrift kann nicht gelesen werden. Möchtest du ohne Unterschrift einreichen?')) {
             setSubmissionBusy(false)
@@ -598,13 +672,13 @@ export default function App() {
       }
     }
     let signatureDate = activeRequest.signatureDate
-    if (activeRequest.status === 'open' && activeRequest.automaticSignatureDate) {
+    if (activeRequest.status === 'open' && submissionRequest.automaticSignatureDate) {
       if (!signatureDate || window.confirm(
         `Das bisherige Unterschriftsdatum ${formatDate(signatureDate, activeRequest.dateFormat)} aktualisieren?`,
       )) signatureDate = currentDateExample('iso')
     }
     const request = {
-      ...activeRequest, status: 'submitted' as const, submittedPdf: null,
+      ...submissionRequest, status: 'submitted' as const, submittedPdf: null,
       submittedDate: activeRequest.status === 'open' ? currentDateExample('iso') : activeRequest.submittedDate,
       signatureDate,
       signatureIncluded: null,
@@ -643,6 +717,9 @@ export default function App() {
           ? {
               ...item, status: 'open' as const, submittedPdf: null, submittedDate: null,
               signatureDate: activeRequest.signatureDate,
+              automaticSignatureDate: activeRequest.automaticSignatureDate,
+              includeSignature: activeRequest.includeSignature,
+              signature: activeRequest.signature,
             } : item)
         if (persistRequests(reopened)) {
           setRequests(reopened)
@@ -665,9 +742,12 @@ export default function App() {
   }
 
   const withdrawRequest = () => {
-    if (!window.confirm('Antrag zurückziehen? Das gespeicherte eingereichte PDF wird verworfen.')) return
+    if (!window.confirm('Antrag zurückziehen? Das eingereichte PDF, Einreichungs- und Unterschriftsdatum sowie die Unterschriftskopie des Antrags werden entfernt.')) return
     const updated = requests.map((request) => request.id === activeRequest.id
-      ? { ...request, status: 'open' as const, submittedPdf: null, submittedDate: null, signatureIncluded: null } : request)
+      ? {
+          ...request, status: 'open' as const, submittedPdf: null, submittedDate: null,
+          signatureIncluded: null, signatureDate: null, signature: null, includeSignature: false,
+        } : request)
     if (!persistRequests(updated)) return
     invalidatePreview(activeRequest.id)
     setRequests(updated)
@@ -678,6 +758,7 @@ export default function App() {
   }
 
   const selectRequestTab = (tab: 'open' | 'submitted') => {
+    invalidatePreview(activeRequest.id)
     setRequestTab(tab)
     const selected = requests.find((request) => request.status === tab && request.id === activeRequestId)
       ?? requests.find((request) => request.status === tab)
@@ -716,8 +797,23 @@ export default function App() {
   }
 
   const pdfPreview = previewUrl && (
-    <section className="pdf-preview">
-      <h2>PDF-Vorschau</h2>
+    <dialog ref={previewDialogRef} className="pdf-preview" aria-labelledby="pdf-preview-title"
+      onCancel={(event) => {
+        event.preventDefault()
+        event.currentTarget.close()
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          event.currentTarget.close()
+        }
+      }}
+      onClose={() => {
+        if (previewRequestId) invalidatePreview(previewRequestId)
+      }}>
+      <h2 id="pdf-preview-title">PDF-Vorschau</h2>
+      <button type="button" onClick={() => previewDialogRef.current?.close()}>Vorschau schließen</button>
+      {error && <p role="alert">{error}</p>}
       <iframe
         ref={previewFrameRef}
         title="PDF-Vorschau"
@@ -733,7 +829,7 @@ export default function App() {
       <a href={previewUrl} download="Gospelhouse-Antrag-Kostenerstattung.pdf" role="link">
         PDF herunterladen
       </a>
-    </section>
+    </dialog>
   )
 
   const requestDetails = (
@@ -1008,12 +1104,12 @@ export default function App() {
           </>
         )}
       </form>
-      {pdfPreview}
       </>
   )
 
   return (
     <main>
+      {pdfPreview}
       {pendingRequestPreferences && (
         <dialog ref={officeDialogRef} className="office-dialog" aria-labelledby="office-dialog-title"
           onClose={() => {
@@ -1046,7 +1142,8 @@ export default function App() {
         </dialog>
       )}
       <header className="app-header">
-        <h1>{configurationOpen ? 'Einstellungen' : requestTab === 'open' ? 'Offene Anträge' : 'Eingereichte Anträge'}</h1>
+        <h1>{configurationOpen ? 'Einstellungen' : backupOpen ? 'Datensicherung'
+          : requestTab === 'open' ? 'Offene Anträge' : 'Eingereichte Anträge'}</h1>
         <div className="app-menu" ref={menuRef}
           onBlur={(event) => {
             if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false)
@@ -1066,9 +1163,9 @@ export default function App() {
           </button>
           {menuOpen && <nav id="app-navigation" aria-label="Hauptmenü">
             {(['open', 'submitted'] as const).map((tab) => (
-              <button type="button" key={tab} aria-current={!configurationOpen && requestTab === tab ? 'page' : undefined}
+              <button type="button" key={tab} aria-current={!configurationOpen && !backupOpen && requestTab === tab ? 'page' : undefined}
                 onClick={() => {
-                  if (configurationOpen) closeConfiguration()
+                  if (configurationOpen || backupOpen) closeConfiguration()
                   selectRequestTab(tab)
                   setMenuOpen(false)
                 }}>
@@ -1079,6 +1176,10 @@ export default function App() {
               if (!configurationOpen) openConfiguration()
               setMenuOpen(false)
             }}>Einstellungen</button>
+            <button type="button" aria-current={backupOpen ? 'page' : undefined} onClick={() => {
+              if (!backupOpen) openBackup()
+              setMenuOpen(false)
+            }}>Datensicherung</button>
             <button type="button" disabled>Kontakt</button>
             <button type="button" disabled>Impressum</button>
             <button type="button" disabled>Über</button>
@@ -1093,12 +1194,9 @@ export default function App() {
           <button type="button" onClick={() => persistRequests(requests)}>Anträge erneut speichern</button>
         </div>
       )}
-      {!configurationOpen && error && <p role="alert">{error}</p>}
+      {!configurationOpen && !backupOpen && !previewUrl && error && <p role="alert">{error}</p>}
       {configurationOpen ? (
         <section className="configuration">
-          <button type="button" onClick={closeConfiguration} disabled={backupActive}>
-            <span aria-hidden="true">← </span>Zurück zum Antrag
-          </button>
           <fieldset className="settings-group" disabled={Boolean(preferencesError) || backupActive}>
             <legend>Darstellung</legend>
             <label>
@@ -1228,7 +1326,7 @@ export default function App() {
                   onChange={(event) => updatePreferences({ automaticSignatureDate: event.target.checked })} />
               </label>
               <label className="switch-row">
-                <span>Unterschrift einfügen</span>
+                <span>Unterschrift beim Einreichen einfügen</span>
                 <input type="checkbox" role="switch" className="switch" checked={preferences.includeSignature}
                   onChange={(event) => updatePreferences({ includeSignature: event.target.checked })} />
               </label>
@@ -1236,7 +1334,6 @@ export default function App() {
                 disabled={Boolean(preferencesError) || backupActive || Boolean(requestsError) || !preferences.includeSignature}
                 dateExample={preferences.automaticSignatureDate ? currentDateExample(preferences.dateFormat) : ''}
                 onChange={(signature) => updatePreferences({ signature })} />
-              <p>Die Einstellung gilt für neue Anträge. Bestehende Anträge können sie unten übernehmen.</p>
             </fieldset>
             <fieldset className="settings-group adoption-list">
               <legend>Offene Anträge übernehmen</legend>
@@ -1257,6 +1354,9 @@ export default function App() {
             </fieldset>
             <button type="button" onClick={applyPreferences}>Vorgaben übernehmen</button>
           </fieldset>
+        </section>
+      ) : backupOpen ? (
+        <section className="configuration">
           <BackupSection
             requests={requests}
             preferences={preferences}
@@ -1287,6 +1387,7 @@ export default function App() {
               setAutoOpenOffice(null)
             }}
             onToggle={(id, occurrence) => {
+              if (id !== activeRequest.id) invalidatePreview(activeRequest.id)
               setActiveRequestId(id)
               setExpandedOccurrence((current) => current === occurrence ? null : occurrence)
               setExpandedReceiptId(null)
@@ -1304,6 +1405,7 @@ export default function App() {
             className={request.id === activeRequest.id ? 'active-request' : ''}
             disabled={submissionBusy}
             onClick={() => {
+              if (request.id !== activeRequest.id) invalidatePreview(activeRequest.id)
               setActiveRequestId(request.id)
               setExpandedReceiptId(null)
             }}

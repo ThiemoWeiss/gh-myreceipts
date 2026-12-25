@@ -157,9 +157,6 @@ export function applyPreferencesToOpenRequests(
       iban: preferences.iban,
       donationWaiver: preferences.donationWaiver,
       automaticReceiptNumbering: preferences.automaticReceiptNumbering,
-      automaticSignatureDate: preferences.automaticSignatureDate,
-      includeSignature: preferences.includeSignature,
-      signature: preferences.signature,
       dateFormat: preferences.dateFormat,
       receipts: request.receipts.map((receipt) => ({
         ...receipt, date: formatDate(receipt.date, preferences.dateFormat),

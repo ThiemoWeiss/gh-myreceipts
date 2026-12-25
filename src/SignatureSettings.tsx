@@ -108,7 +108,7 @@ export function SignatureSettings({ signature, disabled, dateExample, onChange }
         JPG- oder PNG-Unterschrift auswählen
         <input type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" disabled={disabled} onChange={selectImage} />
       </label>
-      <p>Die Grafik wird lokal kopiert. Bereits übernommene Anträge und eingereichte PDFs behalten ihre Kopien, auch wenn die Vorgabe entfernt wird.</p>
+      <p>Die Grafik wird lokal kopiert. Bereits eingereichte Anträge und PDFs behalten ihre Kopien, auch wenn die Vorgabe entfernt wird.</p>
       <p>JPGs werden überblendet; bei PNGs bleibt vorhandene Transparenz erhalten. Ein weißer PNG-Hintergrund wird nicht automatisch entfernt.</p>
       {error && <p role="alert">{error}</p>}
       {signature && (
