@@ -52,6 +52,7 @@ The user reports successful manual testing of the version 0.8.1 receipt-entry an
 - Allow creating a new request only when no open request lacks a billing office and at least one office has no open request. If the default is occupied, offer a cancellable selection of unoccupied offices; selecting one immediately creates the request. Assign the only remaining office automatically; without a default and with several offices available, leave the office blank. Later manual changes, preference adoption, or withdrawal may create duplicates.
 - Add, edit, and delete receipt entries, with a maximum of ten entries per request. A backup merge may temporarily exceed this limit; adding receipts and generating a PDF remain blocked until the count is reduced.
 - Add receipts from the section heading, initializing each new receipt with the current local date. Insert date separators while entering digits, and select zero amounts for replacement.
+- Suggest unique descriptions from locally stored submitted requests while editing an open request. Filter case-insensitively by prefix or substring, including an existing description on focus; allow disabling suggestions in settings. Default to prefix matching with suggestions enabled.
 - Navigate between open requests, submitted requests, settings, and backup through the app menu. Provide disabled placeholders for contact, legal notice, and about; confirm deletion of an open request using the trash control next to its office.
 - Group applicant details and receipts in independently collapsible sections; keep the receipt total visible when collapsed.
 - Require a receipt number, date, description, and amount for each entered receipt.
@@ -111,7 +112,6 @@ The milestones are a proposed ordering, not a commitment to implement each as on
 ## Future feature ideas
 
 - Search and filter submitted requests.
-- Suggest and reuse receipt descriptions from submitted requests.
 
 ## Questions to resolve before the affected work
 

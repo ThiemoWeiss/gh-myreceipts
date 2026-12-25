@@ -4,6 +4,7 @@ import { formatDate, isDateFormat } from './dateFormat'
 import type { DateFormat } from './dateFormat'
 
 export type Appearance = 'system' | 'light' | 'dark'
+export type ReceiptSuggestionMatch = 'starts' | 'contains'
 
 export type Preferences = {
   applicantName: string
@@ -19,6 +20,8 @@ export type Preferences = {
   dateFormat: DateFormat
   applicantDetailsInitiallyOpen: boolean
   receiptsInitiallyOpen: boolean
+  receiptSuggestions: boolean
+  receiptSuggestionMatch: ReceiptSuggestionMatch
 }
 
 const STORAGE_KEY = 'gh-myreceipts.preferences.v1'
@@ -66,6 +69,11 @@ export function parsePreferences(parsed: unknown): Preferences {
     || (values.receiptsInitiallyOpen !== undefined && typeof values.receiptsInitiallyOpen !== 'boolean')) {
     throw new Error('Invalid preferences')
   }
+  if ((values.receiptSuggestions !== undefined && typeof values.receiptSuggestions !== 'boolean')
+    || (values.receiptSuggestionMatch !== undefined
+      && values.receiptSuggestionMatch !== 'starts' && values.receiptSuggestionMatch !== 'contains')) {
+    throw new Error('Invalid preferences')
+  }
   if (typeof values.billingOffice === 'string' && values.billingOffice
     && !billingOffices.some((office) => office === values.billingOffice)) {
     throw new Error('Invalid preferences')
@@ -85,6 +93,8 @@ export function parsePreferences(parsed: unknown): Preferences {
     dateFormat: isDateFormat(values.dateFormat) ? values.dateFormat : defaults.dateFormat,
     applicantDetailsInitiallyOpen: values.applicantDetailsInitiallyOpen ?? defaults.applicantDetailsInitiallyOpen,
     receiptsInitiallyOpen: values.receiptsInitiallyOpen ?? defaults.receiptsInitiallyOpen,
+    receiptSuggestions: values.receiptSuggestions ?? defaults.receiptSuggestions,
+    receiptSuggestionMatch: values.receiptSuggestionMatch ?? defaults.receiptSuggestionMatch,
   }
 }
 
@@ -102,6 +112,8 @@ export function createDefaultPreferences(): Preferences {
     dateFormat: 'german',
     applicantDetailsInitiallyOpen: true,
     receiptsInitiallyOpen: true,
+    receiptSuggestions: true,
+    receiptSuggestionMatch: 'starts',
     billingOffice: '',
   }
 }
@@ -125,6 +137,8 @@ export function preferencesEqual(left: Preferences, right: Preferences): boolean
     && left.dateFormat === right.dateFormat
     && left.applicantDetailsInitiallyOpen === right.applicantDetailsInitiallyOpen
     && left.receiptsInitiallyOpen === right.receiptsInitiallyOpen
+    && left.receiptSuggestions === right.receiptSuggestions
+    && left.receiptSuggestionMatch === right.receiptSuggestionMatch
 }
 
 export function savePreferences(preferences: Preferences): void {

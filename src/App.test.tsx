@@ -52,6 +52,111 @@ function navigate(page: 'Offene Anträge' | 'Eingereichte Anträge' | 'Einstellu
   fireEvent.click(screen.getByRole('button', { name: page }))
 }
 
+function setupReceiptSuggestions(description = '') {
+  const receipt = (id: string, text: string) => ({
+    id, number: '1', date: '21.12.2026', description: text, amount: '1,00',
+  })
+  saveRequests([
+    { ...createOpenRequest(), billingOffice: 'GH AA', receipts: [receipt('open', description)] },
+    { ...createOpenRequest(), status: 'submitted', billingOffice: 'GH DON', applicantName: 'Historisch', receipts: [
+      receipt('first', 'Material'), receipt('second', 'Büromaterial'), receipt('duplicate', 'MATERIAL'),
+      receipt('empty', '  '),
+    ] },
+    { ...createOpenRequest(), receipts: [receipt('draft', 'Nur Entwurf')] },
+  ])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: /^Beleg 1 21\.12\.2026 / }))
+  return screen.getByLabelText('Beschreibung') as HTMLInputElement
+}
+
+test('offers unique submitted descriptions on focus and filters prefixes case-insensitively', async () => {
+  const input = setupReceiptSuggestions()
+  fireEvent.focus(input)
+  expect(within(screen.getByRole('listbox')).getAllByRole('option').map((option) => option.textContent)).toEqual(['Material', 'Büromaterial'])
+  fireEvent.change(input, { target: { value: 'mAt' } })
+  expect(within(screen.getByRole('listbox')).getAllByRole('option').map((option) => option.textContent)).toEqual(['Material'])
+  fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Material' }))
+  expect(input.value).toBe('Material')
+  expect(screen.queryByRole('listbox')).toBeNull()
+  expect(loadRequests()[0].receipts[0].description).toBe('Material')
+  fireEvent.change(screen.getByLabelText('Name, Vorname'), { target: { value: 'Testperson' } })
+  fireEvent.click(screen.getByRole('switch', { name: 'Spende - Verzicht auf Erstattung' }))
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+  await waitFor(() => expect(createReimbursementPdf).toHaveBeenCalled())
+  expect(vi.mocked(createReimbursementPdf).mock.calls[0][1].receipts[0].description).toBe('Material')
+})
+
+test('filters existing text on focus and supports case-insensitive substring matching', () => {
+  savePreferences({ ...createDefaultPreferences(), receiptSuggestionMatch: 'contains' })
+  const input = setupReceiptSuggestions('mAt')
+  fireEvent.focus(input)
+  expect(within(screen.getByRole('listbox')).getAllByRole('option').map((option) => option.textContent)).toEqual(['Material', 'Büromaterial'])
+  fireEvent.change(input, { target: { value: 'BÜRO' } })
+  expect(within(screen.getByRole('listbox')).getAllByRole('option').map((option) => option.textContent)).toEqual(['Büromaterial'])
+  fireEvent.change(input, { target: { value: 'kein Treffer' } })
+  expect(screen.queryByRole('listbox')).toBeNull()
+})
+
+test('supports keyboard selection and dismissal of suggestions', () => {
+  const input = setupReceiptSuggestions()
+  fireEvent.focus(input)
+  fireEvent.keyDown(input, { key: 'ArrowDown' })
+  fireEvent.keyDown(input, { key: 'ArrowDown' })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(input.value).toBe('Büromaterial')
+  expect(screen.queryByRole('listbox')).toBeNull()
+  fireEvent.click(input)
+  fireEvent.keyDown(input, { key: 'Escape' })
+  expect(screen.queryByRole('listbox')).toBeNull()
+})
+
+test('persists suggestion settings and disables matching controls and suggestions', () => {
+  const input = setupReceiptSuggestions()
+  fireEvent.focus(input)
+  expect(screen.getByRole('listbox')).toBeTruthy()
+  navigate('Einstellungen')
+  fireEvent.change(screen.getByLabelText('Belegtexte suchen'), { target: { value: 'contains' } })
+  fireEvent.click(screen.getByRole('switch', { name: 'Belegtexte vorschlagen' }))
+  expect((screen.getByLabelText('Belegtexte suchen') as HTMLSelectElement).disabled).toBe(true)
+  expect(loadPreferences()).toMatchObject({ receiptSuggestions: false, receiptSuggestionMatch: 'contains' })
+  navigate('Offene Anträge')
+  fireEvent.click(screen.getByRole('button', { name: /^Beleg 1 21\.12\.2026 / }))
+  fireEvent.focus(screen.getByLabelText('Beschreibung'))
+  expect(screen.queryByRole('listbox')).toBeNull()
+})
+
+test('does not show suggestions when saved settings cannot be read', () => {
+  localStorage.setItem('gh-myreceipts.preferences.v1', '{invalid')
+  const input = setupReceiptSuggestions()
+  fireEvent.focus(input)
+  expect(screen.queryByRole('listbox')).toBeNull()
+  expect(screen.getByRole('alert').textContent).toContain('Vorgaben konnten nicht gelesen werden')
+})
+
+test('closes suggestions on blur without changing the receipt text', () => {
+  const input = setupReceiptSuggestions('Mat')
+  fireEvent.focus(input)
+  expect(screen.getByRole('listbox')).toBeTruthy()
+  fireEvent.blur(input)
+  expect(screen.queryByRole('listbox')).toBeNull()
+  expect(input.value).toBe('Mat')
+})
+
+test('removes withdrawn requests from suggestion sources', () => {
+  const input = setupReceiptSuggestions()
+  fireEvent.focus(input)
+  expect(screen.getByRole('listbox')).toBeTruthy()
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  navigate('Eingereichte Anträge')
+  fireEvent.click(screen.getByText('GH DON (1)'))
+  fireEvent.click(screen.getByRole('button', { name: 'Historisch' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Antrag zurückziehen' }))
+  fireEvent.click(screen.getByRole('button', { name: 'GH AA' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Beleg 1 21\.12\.2026 / }))
+  fireEvent.focus(screen.getByLabelText('Beschreibung'))
+  expect(screen.queryByRole('listbox')).toBeNull()
+})
+
 test('uses current submission settings for an existing open request preview and submission', async () => {
   const signature = { jpeg: '/9j/2Q==', offsetX: 2, offsetY: -1, scale: 80 }
   savePreferences({ ...createDefaultPreferences(), automaticSignatureDate: false, includeSignature: true, signature })

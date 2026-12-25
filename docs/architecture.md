@@ -80,6 +80,8 @@ The app-wide appearance setting supports system, light, and dark modes. System i
 
 Settings use labeled switches for on/off options and checkboxes for the staged selection of open requests. Signature controls are disabled when signature inclusion is off; the stored graphic and placement remain intact.
 
+Receipt-description suggestions are derived locally from currently submitted requests rather than maintained as a separate history. Suggestions are enabled by default and match case-insensitively by prefix or, optionally, substring. Duplicate descriptions are collapsed using case-insensitive comparison with surrounding whitespace ignored. Withdrawing or deleting a submitted request removes its contributions unless another submitted request contains them.
+
 Date format is stored per request, with a default for new and individually selected open requests. A new receipt starts with the current local date; digit entry inserts separators according to the request format. Valid Gregorian dates are displayed and printed as `dd.mm.YYYY` or `YYYY-mm-dd`; unclear or invalid text is retained and produces a non-blocking warning. Merging receipts converts valid dates to the existing request's format. Independent app-wide section defaults apply at startup and on return from settings, not when switching requests. Backup format version 4 includes these settings; versions 1 through 3 migrate to German dates and expanded sections. Older app versions cannot import version 4 backups.
 
 Backup format version 5 stores request status and the submitted PDF. Earlier backups migrate requests as open. Older app versions cannot import version 5 backups.
@@ -87,6 +89,8 @@ Backup format version 5 stores request status and the submitted PDF. Earlier bac
 Backup format version 6 includes submission dates. Version 5 submissions without a date migrate with an unknown date; older app versions cannot import version 6 backups.
 
 Backup format version 7 includes signature options, local graphics, placement, and applicant-signature dates. Earlier submitted requests without those options do not acquire a new applicant-signature date. Older app versions cannot import version 7 backups.
+
+Backup format version 8 includes receipt-description suggestion settings. Earlier backups default to enabled prefix matching; older app versions cannot import version 8 backups.
 
 ## 6. Decisions and risks
 

@@ -19,6 +19,8 @@ Die IBAN wird in Viererblöcken und einem abschließenden Zweierblock angezeigt 
 
 Mit dem Pluszeichen in der Zeile „Belege“ fügst du einen Beleg hinzu und öffnest ihn zur Eingabe. Änderungen werden automatisch gespeichert. Tippe auf die Belegzeile, um die Eingabe ein- oder auszuklappen. Beim Öffnen eines anderen Belegs klappt die Eingabe ebenfalls zu. Das Papierkorbsymbol löscht den jeweiligen Beleg. Der automatisch berechnete Gesamtbetrag bleibt auch bei zugeklapptem Belegbereich sichtbar.
 
+Beim Antippen einer leeren Beschreibung zeigt die App Belegtexte aus lokal gespeicherten eingereichten Anträgen an. Beim Tippen oder bei bereits gefülltem Feld werden passende Texte angezeigt; Groß- und Kleinschreibung wird ignoriert. Gleiche Texte erscheinen nur einmal, wobei auch äußere Leerzeichen beim Vergleich ignoriert werden. Tippe auf einen Vorschlag, um ihn zu übernehmen, oder schreibe frei weiter. Du kannst die Liste auch mit den Pfeiltasten und Enter bedienen und mit Escape schließen. Gelöschte oder zurückgezogene Anträge liefern keine Vorschläge mehr, sofern derselbe Text nicht in einem anderen eingereichten Antrag steht.
+
 Ein neuer Beleg erhält zunächst das heutige Datum im Datumsformat des Antrags. Du kannst es ändern. Bei der Zifferneingabe ergänzt die App die Trennzeichen automatisch, zum Beispiel `23122026` zu `23.12.2026`. Bereits gespeicherte Belegdaten werden nicht geändert. Beim Antippen eines leeren Betrags oder `0,00` wird der gesamte Wert zum Überschreiben markiert; das Währungszeichen steht neben dem Feld.
 
 Die automatische Belegnummerierung ist zunächst aktiviert und beginnt pro Antrag bei 1. Neue Belege erhalten die nächste Nummer nach der höchsten vorhandenen positiven ganzzahligen Nummer; andere Nummern werden dabei nicht berücksichtigt. Du kannst jede Nummer ändern. Gelöschte Belege hinterlassen Lücken. Mit „Belege neu nummerieren“ kannst du nach Bestätigung alle Nummern des aktuellen Antrags in ihrer Reihenfolge ab 1 überschreiben.
@@ -53,6 +55,8 @@ Für das Datum stehen `TT.MM.JJJJ` (Standard) und `JJJJ-MM-TT` zur Auswahl; die 
 
 Für „Antragsdaten“ und „Belege“ kannst du unabhängig festlegen, ob sie standardmäßig aufgeklappt sind. Die Vorgaben gelten beim Appstart und nach der Rückkehr aus den Einstellungen; beim Wechsel zwischen Anträgen bleibt der aktuelle Zustand erhalten.
 
+Unter „Darstellung“ kannst du die standardmäßig eingeschalteten Belegtextvorschläge abschalten und auswählen, ob ein Text mit der Eingabe beginnen muss (Vorgabe) oder sie enthalten darf. Die Einstellung gilt sofort für offene Anträge. Die Vorschläge werden nur auf dem Gerät aus den vorhandenen eingereichten Anträgen ermittelt; eine eigene Historie wird nicht angelegt.
+
 Neue Anträge erhalten die gespeicherten Vorgaben automatisch. Nach der Übernahme in einen offenen Antrag musst du eine zuvor erzeugte PDF-Vorschau erneut erzeugen.
 
 Die automatische Belegnummerierung lässt sich dort für neue Anträge ein- oder ausschalten. Für vorhandene Anträge gilt die Änderung erst, wenn du sie auswählst und „Vorgaben übernehmen“ betätigst; dabei werden auch die übrigen Vorgaben übernommen. Bei ausgeschalteter Automatik bleibt die Nummer neuer Belege zunächst leer.
@@ -79,7 +83,7 @@ Du kannst beim Export wählen, ob lokale Unterschriftsgrafiken in der Sicherung 
 
 Ein kurzer Test auf einem iPhone SE mit iOS 27.2.1 zeigte laut Benutzer keine relevanten Abweichungen. Eine umfassende Prüfung auf iPhone und iPad steht noch aus.
 
-Sicherungen aus früheren unterstützten Versionen bleiben importierbar. Fehlen die neuen Einstellungen, gelten zunächst das Datumsformat `TT.MM.JJJJ` und aufgeklappte Bereiche. Fehlt das Erscheinungsbild, gilt die Systemeinstellung; bei Sicherungen aus Version 0.4.0 ist auch die automatische Belegnummerierung zunächst aktiviert. Für frühere eingereichte Anträge wird kein nachträgliches Unterschriftsdatum angenommen. Neue Sicherungen können von älteren App-Versionen nicht importiert werden.
+Sicherungen aus früheren unterstützten Versionen bleiben importierbar. Fehlen die neuen Einstellungen, sind Belegtextvorschläge mit Anfangssuche eingeschaltet; außerdem gelten zunächst das Datumsformat `TT.MM.JJJJ` und aufgeklappte Bereiche. Fehlt das Erscheinungsbild, gilt die Systemeinstellung; bei Sicherungen aus Version 0.4.0 ist auch die automatische Belegnummerierung zunächst aktiviert. Für frühere eingereichte Anträge wird kein nachträgliches Unterschriftsdatum angenommen. Neue Sicherungen können von älteren App-Versionen nicht importiert werden.
 
 ### Zum Startbildschirm hinzufügen
 

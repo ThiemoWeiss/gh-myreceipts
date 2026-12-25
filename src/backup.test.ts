@@ -7,6 +7,20 @@ beforeEach(() => localStorage.clear())
 afterEach(() => vi.restoreAllMocks())
 
 describe('local backup', () => {
+  test('backs up suggestion settings and migrates older backups', () => {
+    const preferences = { ...createDefaultPreferences(), receiptSuggestions: false, receiptSuggestionMatch: 'contains' as const }
+    const backup = JSON.parse(serializeBackup(preferences, [createOpenRequest()]))
+    expect(backup.version).toBe(8)
+    expect(parseBackup(JSON.stringify(backup)).preferences).toEqual(preferences)
+    delete backup.preferences.receiptSuggestionMatch
+    expect(() => parseBackup(JSON.stringify(backup))).toThrow()
+    backup.version = 7
+    delete backup.preferences.receiptSuggestions
+    expect(parseBackup(JSON.stringify(backup)).preferences).toMatchObject({
+      receiptSuggestions: true, receiptSuggestionMatch: 'starts',
+    })
+  })
+
   test.each([
     { jpeg: '/9j/2Q==', offsetX: 2, offsetY: -1, scale: 100 },
     { png: 'iVBORw0KGgo=', offsetX: 2, offsetY: -1, scale: 100 },
@@ -47,7 +61,7 @@ describe('local backup', () => {
     const request = createOpenRequest()
     const preferences = { ...createDefaultPreferences(), appearance: 'dark' as const }
     const serialized = serializeBackup(preferences, [request])
-    expect(JSON.parse(serialized).version).toBe(7)
+    expect(JSON.parse(serialized).version).toBe(8)
     expect(parseBackup(serialized).preferences.appearance).toBe('dark')
     const legacy = JSON.parse(serialized)
     legacy.version = 2
@@ -73,7 +87,7 @@ describe('local backup', () => {
     const disabled = { ...createDefaultPreferences(), automaticReceiptNumbering: false }
     const disabledRequest = { ...request, automaticReceiptNumbering: false }
     const serialized = serializeBackup(disabled, [disabledRequest])
-    expect(JSON.parse(serialized).version).toBe(7)
+    expect(JSON.parse(serialized).version).toBe(8)
     expect(parseBackup(serialized)).toEqual({ preferences: disabled, requests: [disabledRequest] })
     const incomplete = JSON.parse(serialized)
     delete incomplete.requests[0].automaticReceiptNumbering
@@ -93,7 +107,7 @@ describe('local backup', () => {
     const serialized = serializeBackup(preferences, [request])
     expect(JSON.parse(serialized)).toEqual({
       format: 'gh-myreceipts-backup',
-      version: 7,
+      version: 8,
       preferences,
       requests: [request],
     })
@@ -104,7 +118,7 @@ describe('local backup', () => {
 
   test('rejects invalid files and unknown backup versions', () => {
     expect(() => parseBackup('{invalid')).toThrow()
-    expect(() => parseBackup('{"format":"gh-myreceipts-backup","version":8}')).toThrow()
+    expect(() => parseBackup('{"format":"gh-myreceipts-backup","version":9}')).toThrow()
     expect(() => parseBackup('{"format":"gh-myreceipts-backup","version":1,"preferences":{},"requests":[]}')).toThrow()
   })
 
@@ -191,7 +205,7 @@ describe('local backup', () => {
   test('backs up submission dates and migrates version 5 without them', () => {
     const request = { ...createOpenRequest(), status: 'submitted' as const, submittedDate: '2026-12-22' }
     const backup = JSON.parse(serializeBackup(createDefaultPreferences(), [request]))
-    expect(backup.version).toBe(7)
+    expect(backup.version).toBe(8)
     expect(parseBackup(JSON.stringify(backup)).requests[0].submittedDate).toBe('2026-12-22')
     delete backup.requests[0].submittedDate
     expect(() => parseBackup(JSON.stringify(backup))).toThrow()
