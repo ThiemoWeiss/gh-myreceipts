@@ -6,6 +6,8 @@ An application for preparing Gospelhouse expense reimbursement requests.
 
 Diese Anleitung findest du auch in der App über „Hilfe“ im Menü, nach Themen aufklappbar.
 
+Mit dieser App kannst du Auslagen für das Gospelhouse als Spende registrieren oder dir erstatten lassen. Reiche die Belege für deine Auslagen zusammen mit dem Antrag ein. Ordne die Auslagen einer Abrechnungsstelle (einem Standort) zu. Die App sieht grundsätzlich höchstens einen offenen Antrag pro Abrechnungsstelle vor; bereits vorhandene doppelte Zuordnungen bleiben jedoch bestehen.
+
 1. Wähle eine Abrechnungsstelle und gib Name, Vorname und gegebenenfalls E-Mail und IBAN ein.
 2. Klappe „Antragsdaten“ und „Belege“ bei Bedarf unabhängig voneinander ein oder aus.
 3. Füge im Bereich „Belege“ bis zu zehn Belege hinzu und gib jeweils Belegnummer, Datum, Beschreibung und Betrag ein.

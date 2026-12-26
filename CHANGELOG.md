@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Provide topic-based in-app help using the German user documentation
 
+### Changed
+- Explain the app's purpose, receipt requirement, and billing-office assignment in the help introduction
+
 ## [0.13.0] - 2026-12-25
 
 ### Added

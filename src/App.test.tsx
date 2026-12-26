@@ -64,6 +64,11 @@ test('opens the in-app user guide in collapsible sections and preserves request 
     const summary = screen.getByText(title, { selector: 'summary' })
     expect((summary.parentElement as HTMLDetailsElement).open).toBe(false)
   }
+  const gettingStarted = screen.getByText('Erste Schritte', { selector: 'summary' })
+  fireEvent.click(gettingStarted)
+  expect(within(gettingStarted.parentElement!).getByText(/Mit dieser App kannst du Auslagen für das Gospelhouse als Spende registrieren oder dir erstatten lassen/)).toBeTruthy()
+  expect(within(gettingStarted.parentElement!).getByText(/Reiche die Belege für deine Auslagen zusammen mit dem Antrag ein/)).toBeTruthy()
+  expect(within(gettingStarted.parentElement!).getByText(/Die App sieht grundsätzlich höchstens einen offenen Antrag pro Abrechnungsstelle vor/)).toBeTruthy()
   const backup = screen.getByText('Datensicherung', { selector: 'summary' })
   fireEvent.click(backup)
   expect((backup.parentElement as HTMLDetailsElement).open).toBe(true)
