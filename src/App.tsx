@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent, SyntheticEvent } from 'react'
 import { createReimbursementPdf, validateSignature } from './pdf'
 import { BackupSection } from './BackupSection'
+import { Help } from './Help'
 import { SignatureSettings } from './SignatureSettings'
 import { SubmittedRequestList } from './SubmittedRequestList'
 import { ReceiptDescriptionInput } from './ReceiptDescriptionInput'
@@ -140,6 +141,7 @@ export default function App() {
     () => window.location.hash === '#einstellungen' || window.location.hash === '#konfiguration',
   )
   const [backupOpen, setBackupOpen] = useState(() => window.location.hash === '#datensicherung')
+  const [helpOpen, setHelpOpen] = useState(() => window.location.hash === '#hilfe')
   const [menuOpen, setMenuOpen] = useState(false)
   const [pendingRequestPreferences, setPendingRequestPreferences] = useState<Preferences | null>(null)
   const [officeSelectionError, setOfficeSelectionError] = useState('')
@@ -268,6 +270,7 @@ export default function App() {
       }
       setConfigurationOpen(settingsOpen)
       setBackupOpen(window.location.hash === '#datensicherung')
+      setHelpOpen(window.location.hash === '#hilfe')
     }
     window.addEventListener('popstate', handleNavigation)
     return () => window.removeEventListener('popstate', handleNavigation)
@@ -375,6 +378,7 @@ export default function App() {
     setAdoptionIds([])
     window.history.pushState(null, '', '#einstellungen')
     setBackupOpen(false)
+    setHelpOpen(false)
     setConfigurationOpen(true)
   }
 
@@ -387,7 +391,20 @@ export default function App() {
     refreshPreferences()
     window.history.pushState(null, '', '#datensicherung')
     setConfigurationOpen(false)
+    setHelpOpen(false)
     setBackupOpen(true)
+  }
+
+  const openHelp = () => {
+    invalidatePreview(activeRequest.id)
+    if (configurationOpen) {
+      setApplicantDetailsOpen(preferences.applicantDetailsInitiallyOpen)
+      setReceiptsOpen(preferences.receiptsInitiallyOpen)
+    }
+    window.history.pushState(null, '', '#hilfe')
+    setConfigurationOpen(false)
+    setBackupOpen(false)
+    setHelpOpen(true)
   }
 
   const closeConfiguration = () => {
@@ -396,6 +413,7 @@ export default function App() {
     setReceiptsOpen(preferences.receiptsInitiallyOpen)
     setConfigurationOpen(false)
     setBackupOpen(false)
+    setHelpOpen(false)
   }
 
   const updatePreferences = (changes: Partial<Preferences>): boolean => {
@@ -1141,7 +1159,7 @@ export default function App() {
         </dialog>
       )}
       <header className="app-header">
-        <h1>{configurationOpen ? 'Einstellungen' : backupOpen ? 'Datensicherung'
+        <h1>{configurationOpen ? 'Einstellungen' : backupOpen ? 'Datensicherung' : helpOpen ? 'Hilfe'
           : requestTab === 'open' ? 'Offene Anträge' : 'Eingereichte Anträge'}</h1>
         <div className="app-menu" ref={menuRef}
           onBlur={(event) => {
@@ -1162,9 +1180,9 @@ export default function App() {
           </button>
           {menuOpen && <nav id="app-navigation" aria-label="Hauptmenü">
             {(['open', 'submitted'] as const).map((tab) => (
-              <button type="button" key={tab} aria-current={!configurationOpen && !backupOpen && requestTab === tab ? 'page' : undefined}
+              <button type="button" key={tab} aria-current={!configurationOpen && !backupOpen && !helpOpen && requestTab === tab ? 'page' : undefined}
                 onClick={() => {
-                  if (configurationOpen || backupOpen) closeConfiguration()
+                  if (configurationOpen || backupOpen || helpOpen) closeConfiguration()
                   selectRequestTab(tab)
                   setMenuOpen(false)
                 }}>
@@ -1179,6 +1197,10 @@ export default function App() {
               if (!backupOpen) openBackup()
               setMenuOpen(false)
             }}>Datensicherung</button>
+            <button type="button" aria-current={helpOpen ? 'page' : undefined} onClick={() => {
+              if (!helpOpen) openHelp()
+              setMenuOpen(false)
+            }}>Hilfe</button>
             <button type="button" disabled>Kontakt</button>
             <button type="button" disabled>Impressum</button>
             <button type="button" disabled>Über</button>
@@ -1193,7 +1215,7 @@ export default function App() {
           <button type="button" onClick={() => persistRequests(requests)}>Anträge erneut speichern</button>
         </div>
       )}
-      {!configurationOpen && !backupOpen && !previewUrl && error && <p role="alert">{error}</p>}
+      {!configurationOpen && !backupOpen && !helpOpen && !previewUrl && error && <p role="alert">{error}</p>}
       {configurationOpen ? (
         <section className="configuration">
           <fieldset className="settings-group" disabled={Boolean(preferencesError) || backupActive}>
@@ -1392,7 +1414,7 @@ export default function App() {
             )}
           />
         </section>
-      ) : requestsError ? null : (
+      ) : helpOpen ? <Help /> : requestsError ? null : (
       <>
       <aside>
         <div className="request-list">

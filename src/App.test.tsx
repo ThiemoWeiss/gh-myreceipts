@@ -47,10 +47,78 @@ afterEach(() => {
   Reflect.deleteProperty(HTMLDialogElement.prototype, 'close')
 })
 
-function navigate(page: 'Offene Anträge' | 'Eingereichte Anträge' | 'Einstellungen' | 'Datensicherung') {
+function navigate(page: 'Offene Anträge' | 'Eingereichte Anträge' | 'Einstellungen' | 'Datensicherung' | 'Hilfe') {
   fireEvent.click(screen.getByRole('button', { name: 'Menü' }))
   fireEvent.click(screen.getByRole('button', { name: page }))
 }
+
+test('opens the in-app user guide in collapsible sections and preserves request data', () => {
+  render(<App />)
+  fireEvent.change(screen.getByLabelText('Name, Vorname'), { target: { value: 'Testperson' } })
+  navigate('Hilfe')
+  expect(screen.getByRole('heading', { name: 'Hilfe', level: 1 })).toBeTruthy()
+  expect(window.location.hash).toBe('#hilfe')
+  expect(screen.queryByLabelText('Name, Vorname')).toBeNull()
+  for (const title of ['Erste Schritte', 'Offene Anträge und Belege', 'Einreichen und Zurückziehen',
+    'Einstellungen', 'Datensicherung', 'Zum Startbildschirm hinzufügen']) {
+    const summary = screen.getByText(title, { selector: 'summary' })
+    expect((summary.parentElement as HTMLDetailsElement).open).toBe(false)
+  }
+  const gettingStarted = screen.getByText('Erste Schritte', { selector: 'summary' })
+  fireEvent.click(gettingStarted)
+  expect(within(gettingStarted.parentElement!).getByText(/Mit dieser App kannst du Auslagen für das Gospelhouse als Spende registrieren oder dir erstatten lassen/)).toBeTruthy()
+  expect(within(gettingStarted.parentElement!).getByText(/Reiche die Belege für deine Auslagen zusammen mit dem Antrag ein/)).toBeTruthy()
+  expect(within(gettingStarted.parentElement!).getByText(/Die App sieht grundsätzlich höchstens einen offenen Antrag pro Abrechnungsstelle vor/)).toBeTruthy()
+  const backup = screen.getByText('Datensicherung', { selector: 'summary' })
+  fireEvent.click(backup)
+  expect((backup.parentElement as HTMLDetailsElement).open).toBe(true)
+  expect(within(backup.parentElement!).getByText(/Datei enthält persönliche Daten und IBANs/)).toBeTruthy()
+  expect(within(backup.parentElement!).getByText('unverschlüsselt').tagName).toBe('STRONG')
+  expect(screen.queryByText('Development')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Menü' }))
+  expect(screen.getByRole('button', { name: 'Hilfe' }).getAttribute('aria-current')).toBe('page')
+  fireEvent.click(screen.getByRole('button', { name: 'Offene Anträge' }))
+  expect((screen.getByLabelText('Name, Vorname') as HTMLInputElement).value).toBe('Testperson')
+})
+
+test('loads help by its link and restores it with browser navigation', () => {
+  window.history.replaceState(null, '', '#hilfe')
+  render(<App />)
+  expect(screen.getByRole('heading', { name: 'Hilfe', level: 1 })).toBeTruthy()
+  navigate('Datensicherung')
+  expect(screen.getByRole('heading', { name: 'Datensicherung', level: 1 })).toBeTruthy()
+  window.history.replaceState(null, '', '#hilfe')
+  fireEvent.popState(window)
+  expect(screen.getByRole('heading', { name: 'Hilfe', level: 1 })).toBeTruthy()
+  expect(screen.queryByLabelText('Sicherungsdatei auswählen')).toBeNull()
+})
+
+test('keeps help accessible if stored request data cannot be read', () => {
+  localStorage.setItem('gh-myreceipts.open-requests.v1', '{invalid')
+  render(<App />)
+  navigate('Hilfe')
+  expect(screen.getByRole('heading', { name: 'Hilfe', level: 1 })).toBeTruthy()
+  expect(screen.getByText('Datensicherung', { selector: 'summary' })).toBeTruthy()
+  expect(screen.getByRole('alert').textContent).toContain('Anträge konnten nicht gelesen werden')
+})
+
+test('does not open a pending PDF preview after navigating to help', async () => {
+  let resolvePdf: (pdf: Uint8Array) => void = () => {}
+  vi.mocked(createReimbursementPdf).mockImplementationOnce(() => new Promise((resolve) => {
+    resolvePdf = resolve
+  }))
+  saveRequests([{
+    ...createOpenRequest(), billingOffice: 'GH AA', applicantName: 'Test', donationWaiver: true,
+    receipts: [{ id: 'one', number: '1', date: '21.12.2026', description: 'Test', amount: '1,00' }],
+  }])
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'PDF erzeugen' }))
+  await waitFor(() => expect(createReimbursementPdf).toHaveBeenCalled())
+  navigate('Hilfe')
+  await act(async () => resolvePdf(new Uint8Array([37, 80, 68, 70])))
+  expect(screen.queryByRole('dialog', { name: 'PDF-Vorschau' })).toBeNull()
+  expect(screen.getByRole('heading', { name: 'Hilfe', level: 1 })).toBeTruthy()
+})
 
 function setupReceiptSuggestions(description = '') {
   const receipt = (id: string, text: string) => ({

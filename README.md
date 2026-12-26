@@ -4,6 +4,10 @@ An application for preparing Gospelhouse expense reimbursement requests.
 
 ## Bedienung
 
+Diese Anleitung findest du auch in der App über „Hilfe“ im Menü, nach Themen aufklappbar.
+
+Mit dieser App kannst du Auslagen für das Gospelhouse als Spende registrieren oder dir erstatten lassen. Reiche die Belege für deine Auslagen zusammen mit dem Antrag ein. Ordne die Auslagen einer Abrechnungsstelle (einem Standort) zu. Die App sieht grundsätzlich höchstens einen offenen Antrag pro Abrechnungsstelle vor; bereits vorhandene doppelte Zuordnungen bleiben jedoch bestehen.
+
 1. Wähle eine Abrechnungsstelle und gib Name, Vorname und gegebenenfalls E-Mail und IBAN ein.
 2. Klappe „Antragsdaten“ und „Belege“ bei Bedarf unabhängig voneinander ein oder aus.
 3. Füge im Bereich „Belege“ bis zu zehn Belege hinzu und gib jeweils Belegnummer, Datum, Beschreibung und Betrag ein.
@@ -13,7 +17,7 @@ Das obere Feld „Belegnummer“ und die Felder ab „Zahlungsfreigabe“ bleibe
 
 ### Offene Anträge und Belege
 
-Anträge werden lokal im Browser gespeichert. Über das Menü mit den drei waagerechten Strichen wechselst du zwischen offenen Anträgen, eingereichten Anträgen, Einstellungen und Datensicherung; standardmäßig sind die offenen Anträge ausgewählt. „Kontakt“, „Impressum“ und „Über“ sind noch nicht verfügbar. Mit dem Pluszeichen bei den Abrechnungsstellen kannst du weitere Anträge anlegen, sofern kein offener Antrag ohne Abrechnungsstelle besteht und noch nicht alle Abrechnungsstellen einen offenen Antrag haben. Ist die vorgegebene Abrechnungsstelle bereits belegt, tippe auf eine andere freie Abrechnungsstelle; der Antrag wird sofort angelegt. Alternativ kannst du abbrechen. Ist nur noch eine Abrechnungsstelle frei, wird sie ohne Nachfrage verwendet. Ohne Vorgabe bleibt die Abrechnungsstelle bei mehreren freien Stellen zunächst leer. Nachträglich kannst du eine bereits belegte Abrechnungsstelle auswählen; auch vorhandene Duplikate bleiben erhalten. Der Papierkorb neben einer Abrechnungsstelle löscht den zugehörigen offenen Antrag nach Bestätigung.
+Anträge werden lokal im Browser gespeichert. Über das Menü mit den drei waagerechten Strichen wechselst du zwischen offenen Anträgen, eingereichten Anträgen, Einstellungen, Datensicherung und Hilfe; standardmäßig sind die offenen Anträge ausgewählt. „Kontakt“, „Impressum“ und „Über“ sind noch nicht verfügbar. Mit dem Pluszeichen bei den Abrechnungsstellen kannst du weitere Anträge anlegen, sofern kein offener Antrag ohne Abrechnungsstelle besteht und noch nicht alle Abrechnungsstellen einen offenen Antrag haben. Ist die vorgegebene Abrechnungsstelle bereits belegt, tippe auf eine andere freie Abrechnungsstelle; der Antrag wird sofort angelegt. Alternativ kannst du abbrechen. Ist nur noch eine Abrechnungsstelle frei, wird sie ohne Nachfrage verwendet. Ohne Vorgabe bleibt die Abrechnungsstelle bei mehreren freien Stellen zunächst leer. Nachträglich kannst du eine bereits belegte Abrechnungsstelle auswählen; auch vorhandene Duplikate bleiben erhalten. Der Papierkorb neben einer Abrechnungsstelle löscht den zugehörigen offenen Antrag nach Bestätigung.
 
 Die IBAN wird in Viererblöcken und einem abschließenden Zweierblock angezeigt und in das PDF übernommen. Gib zuerst zwei Buchstaben und danach 20 Ziffern ein; Leerzeichen werden ergänzt. Das gilt auch für die IBAN-Vorgabe in den Einstellungen. Vor dem Einreichen prüft die App bei einer angegebenen IBAN Länge, Aufbau und Prüfziffer; das prüft nicht, ob das Konto existiert. IBANs mit anderer Länge oder Buchstaben nach den ersten beiden Zeichen werden nicht akzeptiert. Vorhandene gespeicherte Werte bleiben unverändert, müssen aber gegebenenfalls vor dem Einreichen korrigiert werden. Bei Spendenverzicht darf die IBAN leer bleiben.
 
